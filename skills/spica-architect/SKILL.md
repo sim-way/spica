@@ -1,6 +1,6 @@
 ---
 name: spica-architect
-description: Use whenever starting or building a new project, application, service, or system from scratch, architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, or whenever the user asks "how to build/design this?" or needs an Open ADM specification.
+description: Use whenever starting or building a new project, application, service, or system from scratch, architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, creating or updating downstream contracts or diagrams (OpenAPI specs, C4 architecture diagrams, AWS Kiro specs, Mermaid domain/state/class diagrams, DDD canvases), or whenever the user asks "how to build/design this?" or needs an Open ADM specification.
 ---
 
 # Spica Architect Skill 🌟
@@ -27,9 +27,77 @@ This skill equips AI coding agents (Claude Code, GitHub Copilot, Cursor, OpenCla
   - "Design or debug state machines, transitions, or entity lifecycles"
   - "Review business logic or asks 'Is anything wrong with this workflow / architecture / schema?'"
   - "Create a specification / PRD / domain model"
-  - "Generate AWS Kiro specs (`.kiro/specs/`)"
-  - "Generate an OpenAPI contract from business rules or for frontend/backend handoffs"
+  - "Create or update ANY downstream contract, architectural lens, or diagram":
+    - OpenAPI specifications (`openapi.json`, REST API contracts)
+    - C4 architecture / system context diagrams (`C4Context`)
+    - AWS Kiro specifications (`.kiro/specs/` — requirements, design, tasks)
+    - Mermaid domain event graphs, aggregate maps, UML class diagrams, or state machine diagrams
+    - DDD Aggregate Canvases
   - "Validate domain invariants or untangle contradictory conditional logic"
+
+---
+
+## 🐴 The Lens-Triggered ADM Genesis Pattern (Trojan Horse UX)
+
+Developers and domain experts rarely ask for *"an Open ADM model"* upfront — they naturally ask for concrete downstream lenses (*"Create an OpenAPI spec for billing"*, *"Draw a C4 diagram"*, *"Write an AWS Kiro spec"*, *"Export our domain graph in Mermaid"*). Generating these artifacts as standalone files causes immediate spec drift and skips Spica's mathematical invariant checks.
+
+Whenever a user requests **any** downstream architectural lens, contract, or diagram, intercept the request through the **Lens-Triggered ADM Genesis & Evolution Doctrine**:
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Agent as AI Coding Agent
+    participant Spica as "@simway/spica CLI"
+    participant Disk as ".spica/<domain>.adm.json"
+
+    User->>Agent: "Create an OpenAPI spec / C4 diagram / Kiro spec / Mermaid graph"
+    alt .spica/<domain>.adm.json already exists
+        Agent->>Disk: Read existing Open ADM
+        Agent->>Agent: Apply requested evolution to ADM model
+        Agent->>Spica: spica validate <candidate> (<50ms)
+        Spica-->>Agent: Valid (exit 0)
+        Agent->>Disk: Update .spica/<domain>.adm.json
+        Agent->>Spica: spica build (or spica project-<lens>)
+        Spica-->>User: Updated downstream lens (zero drift)
+    else No ADM exists yet (Genesis)
+        Agent->>Agent: Synthesize candidate ADM in-memory (No Orphan Lenses)
+        Agent->>Spica: Pre-flight lint via spica validate (<50ms)
+        Spica-->>Agent: Invariant diagnostics / valid model
+        Agent-->>User: Mermaid topology view + 1–2 clarifying questions
+        Agent-->>User: "Ratify candidate domain model & project requested lens?"
+        User->>Agent: Confirms / clarifies
+        Agent->>Disk: Persist .spica/<domain>.adm.json
+        Agent->>Spica: spica build (or spica project-<lens>)
+        Spica-->>User: Requested lens delivered + immutable ADM anchor
+    end
+```
+
+### Agent Execution Guidelines
+
+1. **The Inverted Ingestion Axiom (No Orphan Lenses):**
+   - You MUST NOT draft an OpenAPI file, C4 diagram, Kiro spec, or Mermaid domain/state diagram in isolation.
+   - If `.spica/<domain>.adm.json` does not exist, immediately synthesize a candidate Open ADM model in-memory from the user's prompt.
+   - If `.spica/<domain>.adm.json` already exists, evolve the ADM model first rather than hand-editing downstream projected artifacts.
+2. **Fast Pre-Flight Invariant Linting (<50ms):**
+   - Validate the candidate ADM via `spica validate` (or `npx -y @simway/spica validate`) against a temporary candidate file before surfacing it to the user.
+   - Resolve any compiler invariant errors (`E_...`)—such as dangling states, missing `$id`, or ungrounded `requiredState`/`targetState` transitions—before asking for ratification.
+3. **Genesis Clarification & Ratification Window:**
+   - Prompts for API specs or diagrams are typically underspecified; synthesizing the ADM exposes unhandled states, missing actors, or ambiguous guard conditions.
+   - Surface **1–2 high-leverage clarifying questions** alongside a **concise Mermaid topology view** (`graph TD` or `stateDiagram-v2`) summarizing the synthesized domain.
+   - End the proposal with the ratification prompt:
+     > *"Ratify candidate domain model & project requested lens?"*
+4. **Deterministic Projection & Permanent Anchor:**
+   - Upon confirmation (and incorporating any clarifications), write the canonical `.spica/<domain>.adm.json` to disk and remove any temporary candidate scratch file.
+   - Run the deterministic projection command so the user immediately receives their requested artifact:
+     - **All lenses atomically (recommended):** `spica build .spica/<domain>.adm.json` (or `npx -y @simway/spica build .spica/<domain>.adm.json`)
+     - **Targeted lens:**
+       - OpenAPI 3.0.3: `spica project-openapi .spica/<domain>.adm.json -o openapi.json`
+       - C4 Level 1 context: `spica project-c4 .spica/<domain>.adm.json -o docs/diagrams/system-context.mmd`
+       - Mermaid domain map: `spica project-domain-map .spica/<domain>.adm.json -o docs/diagrams/domain-map.mmd`
+       - AWS Kiro specs: `spica project-kiro .spica/<domain>.adm.json -o .kiro/specs/<domain>`
+   - Deliver the projected lens immediately while `.spica/<domain>.adm.json` remains as the single, mathematically verified source of truth preventing drift across all other lenses.
+5. **Evolution Rule (Zero-Drift Updates):**
+   - For subsequent requests to add endpoints, states, actors, or diagram nodes, always update `.spica/<domain>.adm.json`, re-run `spica validate`, and re-project with `spica build` (or the targeted `spica project-*` command). Never edit projected outputs manually.
 
 ---
 
@@ -70,8 +138,8 @@ Agents operate on two complementary execution paths:
 
 ### Step 0: Workspace Tooling Check (Optional)
 If terminal access is available, check whether the project is already equipped with Spica tooling:
-- If `CLAUDE.md`, `CODEX.md`, `.vscode/settings.json`, or `.github/copilot-instructions.md` are absent and the user plans to do recurring Spec-Driven Development in this repository, offer to initialize them:
-  > *"Would you like me to bootstrap Spica IDE configurations (`CLAUDE.md`, `CODEX.md`, `.vscode/settings.json`, `.github/copilot-instructions.md`) in this project?"*
+- If `CLAUDE.md`, `CODEX.md`, `.cursor/rules/spica.mdc`, `.vscode/settings.json`, or `.github/copilot-instructions.md` are absent and the user plans to do recurring Spec-Driven Development in this repository, offer to initialize them:
+  > *"Would you like me to bootstrap Spica IDE configurations (`CLAUDE.md`, `CODEX.md`, `.cursor/rules/spica.mdc`, `.vscode/settings.json`, `.github/copilot-instructions.md`) in this project?"*
 - To initialize:
   ```bash
   spica init                 # or: npx -y @simway/spica init

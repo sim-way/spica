@@ -167,6 +167,7 @@ describe("Spica CLI (runCli)", () => {
     expect(fs.existsSync(path.join(target, "CODEX.md"))).toBe(true);
     expect(fs.existsSync(path.join(target, ".vscode", "settings.json"))).toBe(true);
     expect(fs.existsSync(path.join(target, ".github", "copilot-instructions.md"))).toBe(true);
+    expect(fs.existsSync(path.join(target, ".cursor", "rules", "spica.mdc"))).toBe(true);
   });
 
   it("init templates embed the Open ADM root envelope skeleton (specVersion, createdAt, author)", () => {
@@ -281,7 +282,7 @@ describe("Spica CLI (runCli)", () => {
 
     expect(code).toBe(0);
     expect(output).toContain("init [dir]");
-    expect(output).toContain("--ide <claude|codex|vscode|copilot|all>");
+    expect(output).toContain("--ide <claude|codex|vscode|copilot|cursor|all>");
   });
 
   it("executes successfully when invoked via symlink (simulating npm .bin entry)", () => {

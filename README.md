@@ -92,7 +92,7 @@ Spica provides two built-in commands for AI agent integration (plus the external
 | **Claude Code** | ✅ `--agent claude` (`.claude/skills/`) | ✅ `--ide claude` (`CLAUDE.md`) |
 | **OpenAI Codex** | ✅ `--agent codex` (`~/.codex/skills/`, local `.agents/skills/`) | ✅ `--ide codex` (`CODEX.md`) |
 | **GitHub Copilot / VS Code** | ✅ `--agent copilot` (`~/.copilot/skills/`, local `.github/skills/`) | ✅ `--ide copilot` / `--ide vscode` |
-| **Cursor** | ✅ `--agent cursor` (`.cursor/skills/`) | — |
+| **Cursor** | ✅ `--agent cursor` (`.cursor/skills/`) | ✅ `--ide cursor` (`.cursor/rules/spica.mdc`) |
 | **OpenClaw** | ✅ `--agent openclaw` (`.openclaw/skills/`) | — |
 
 ```bash

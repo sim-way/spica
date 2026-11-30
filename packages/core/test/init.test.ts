@@ -1,0 +1,85 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import fs from "node:fs";
+import { runCli } from "../src/cli.js";
+
+const TMP_DIR = path.resolve(__dirname, ".tmp-init-doctrine");
+const SKILL_PATH = path.resolve(__dirname, "../../../skills/spica-architect/SKILL.md");
+
+const GENERATED_AGENT_CONFIGS = [
+  { name: "Claude Code", relPath: "CLAUDE.md" },
+  { name: "OpenAI Codex", relPath: "CODEX.md" },
+  { name: "GitHub Copilot", relPath: path.join(".github", "copilot-instructions.md") },
+  { name: "Cursor", relPath: path.join(".cursor", "rules", "spica.mdc") },
+];
+
+describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () => {
+  beforeEach(() => {
+    fs.mkdirSync(TMP_DIR, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(TMP_DIR, { recursive: true, force: true });
+  });
+
+  it("init --ide cursor creates only .cursor/rules/spica.mdc with MDC frontmatter", () => {
+    const target = path.join(TMP_DIR, "init-cursor");
+    const code = runCli(["init", target, "--ide", "cursor"]);
+    expect(code).toBe(0);
+
+    const cursorRulePath = path.join(target, ".cursor", "rules", "spica.mdc");
+    expect(fs.existsSync(cursorRulePath)).toBe(true);
+    expect(fs.existsSync(path.join(target, "CLAUDE.md"))).toBe(false);
+    expect(fs.existsSync(path.join(target, "CODEX.md"))).toBe(false);
+    expect(fs.existsSync(path.join(target, ".github", "copilot-instructions.md"))).toBe(false);
+    expect(fs.existsSync(path.join(target, ".vscode", "settings.json"))).toBe(false);
+
+    const content = fs.readFileSync(cursorRulePath, "utf-8");
+    expect(content).toContain("alwaysApply: true");
+    expect(content).toContain("description:");
+  });
+
+  it("generated agent configs (Claude, Codex, Copilot, Cursor) enforce lens-triggered ADM genesis & evolution", () => {
+    const target = path.join(TMP_DIR, "init-all-doctrine");
+    const code = runCli(["init", target]);
+    expect(code).toBe(0);
+
+    for (const cfg of GENERATED_AGENT_CONFIGS) {
+      const filePath = path.join(target, cfg.relPath);
+      expect(fs.existsSync(filePath), `${cfg.name} config should exist`).toBe(true);
+      const content = fs.readFileSync(filePath, "utf-8");
+
+      for (const expected of [
+        "Lens-Triggered ADM Genesis",
+        "No Orphan Lenses",
+        "OpenAPI",
+        "C4",
+        "Kiro",
+        "Mermaid",
+        ".spica/<domain>.adm.json",
+        "npx -y @simway/spica validate",
+        "Ratify candidate domain model & project requested lens?",
+        "npx -y @simway/spica build",
+        "project-openapi",
+        "project-c4",
+        "project-kiro",
+      ]) {
+        expect(content, `${cfg.name} (${cfg.relPath}) missing "${expected}"`).toContain(expected);
+      }
+    }
+  });
+
+  it("skills/spica-architect/SKILL.md codifies the Lens-Triggered ADM Genesis pattern and sequence diagram", () => {
+    const skill = fs.readFileSync(SKILL_PATH, "utf-8");
+
+    expect(skill).toContain("## 🐴 The Lens-Triggered ADM Genesis Pattern (Trojan Horse UX)");
+    expect(skill).toContain("```mermaid");
+    expect(skill).toContain("sequenceDiagram");
+    expect(skill).toContain("The Inverted Ingestion Axiom (No Orphan Lenses)");
+    expect(skill).toContain("Fast Pre-Flight Invariant Linting (<50ms)");
+    expect(skill).toContain("Genesis Clarification & Ratification Window");
+    expect(skill).toContain("Ratify candidate domain model & project requested lens?");
+    expect(skill).toContain("Deterministic Projection & Permanent Anchor");
+    expect(skill).toContain(".spica/<domain>.adm.json");
+  });
+});

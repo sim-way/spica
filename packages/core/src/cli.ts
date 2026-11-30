@@ -28,6 +28,7 @@ import {
   CODEX_TEMPLATE,
   VSCODE_SETTINGS_TEMPLATE,
   COPILOT_INSTRUCTIONS_TEMPLATE,
+  CURSOR_RULE_TEMPLATE,
 } from "./initTemplates.js";
 import {
   ALL_SKILL_AGENTS,
@@ -48,7 +49,7 @@ Usage:
   spica <command> [options]
 
 Commands:
-  init [dir]                   Bootstrap IDE tooling (CLAUDE.md, CODEX.md, .vscode/settings.json, Copilot)
+  init [dir]                   Bootstrap IDE tooling (CLAUDE.md, CODEX.md, Cursor rules, .vscode/settings.json, Copilot)
   skill install [options]      Install spica-architect skill into local or global AI agent runtimes
   new [domain]                 Scaffold a schema-compliant Open ADM model into .spica/ (1 non-anemic aggregate)
   validate <file>              Validate an Open ADM model for invariant soundness
@@ -64,7 +65,7 @@ Commands:
 
 Options:
   --out, -o <path>             Specify output directory or file path
-  --ide <claude|codex|vscode|copilot|all>  Select environments for "init" (default: all)
+  --ide <claude|codex|vscode|copilot|cursor|all>  Select environments for "init" (default: all)
   --agent <claude|cursor|openclaw|codex|copilot|all>  Select agent runtime for "skill install" (default: auto-detect)
   --global, -g                 Install skill into user home directory (default for "skill install")
   --local, -l                  Install skill into current project directory (for "skill install")
@@ -119,10 +120,10 @@ function loadModel(filePath: string): any {
  */
 function printSpecReferenceFooter(): void {
   console.error(`\n📖 Open ADM Spec & Docs: ${ADM_DOCS_URL}`);
-  console.error(`💡 Tip: Run "spica init" to bootstrap schema-aware IDE prompts (CLAUDE.md, CODEX.md, VS Code settings, Copilot instructions).`);
+  console.error(`💡 Tip: Run "spica init" to bootstrap schema-aware IDE prompts (CLAUDE.md, CODEX.md, Cursor rules, VS Code settings, Copilot instructions).`);
 }
 
-type IdeName = "claude" | "codex" | "vscode" | "copilot";
+type IdeName = "claude" | "codex" | "vscode" | "copilot" | "cursor";
 
 interface IdeTemplate {
   content: string;
@@ -134,9 +135,10 @@ const IDE_TEMPLATES: Record<IdeName, IdeTemplate> = {
   codex: { content: CODEX_TEMPLATE, target: "CODEX.md" },
   vscode: { content: VSCODE_SETTINGS_TEMPLATE, target: path.join(".vscode", "settings.json") },
   copilot: { content: COPILOT_INSTRUCTIONS_TEMPLATE, target: path.join(".github", "copilot-instructions.md") },
+  cursor: { content: CURSOR_RULE_TEMPLATE, target: path.join(".cursor", "rules", "spica.mdc") },
 };
 
-const ALL_IDES: IdeName[] = ["claude", "codex", "vscode", "copilot"];
+const ALL_IDES: IdeName[] = ["claude", "codex", "vscode", "copilot", "cursor"];
 
 function runInit(args: string[]): number {
   let targetDir = ".";
@@ -149,11 +151,11 @@ function runInit(args: string[]): number {
       for (const ide of ALL_IDES) selected.add(ide);
       return true;
     }
-    if (value === "claude" || value === "codex" || value === "vscode" || value === "copilot") {
+    if (value === "claude" || value === "codex" || value === "vscode" || value === "copilot" || value === "cursor") {
       selected.add(value);
       return true;
     }
-    console.error(`Error: Unknown --ide value "${raw}". Expected one of: claude, codex, vscode, copilot, all.`);
+    console.error(`Error: Unknown --ide value "${raw}". Expected one of: claude, codex, vscode, copilot, cursor, all.`);
     return false;
   };
 
@@ -162,7 +164,7 @@ function runInit(args: string[]): number {
     if (arg === "--ide") {
       const value = args[i + 1];
       if (!value || value.startsWith("-")) {
-        console.error(`Error: --ide requires a value (claude | codex | vscode | copilot | all).`);
+        console.error(`Error: --ide requires a value (claude | codex | vscode | copilot | cursor | all).`);
         return 1;
       }
       if (!addIde(value)) return 1;
@@ -221,6 +223,7 @@ function runInit(args: string[]): number {
   console.log(`\nNext steps:`);
   console.log(`   • Claude Code — just start prompting; it reads CLAUDE.md automatically.`);
   console.log(`   • OpenAI Codex — run "codex" in this directory; it reads CODEX.md.`);
+  console.log(`   • Cursor — open this folder; .cursor/rules/spica.mdc enforces Spica rules automatically.`);
   console.log(`   • VS Code — open this folder; *.adm.json files get schema-aware validation.`);
   console.log(`   • GitHub Copilot — open Copilot Chat; it reads .github/copilot-instructions.md automatically.`);
   console.log(`\nValidate your first model: npx -y @simway/spica validate <domain>.adm.json\n`);
