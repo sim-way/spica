@@ -293,11 +293,19 @@ describe("Spica CLI (runCli)", () => {
 
     if (fs.existsSync(targetCli)) {
       if (fs.existsSync(symlinkPath)) fs.unlinkSync(symlinkPath);
-      fs.symlinkSync(targetCli, symlinkPath);
-
-      const res = cp.spawnSync(symlinkPath, ["--version"], { encoding: "utf-8" });
-      expect(res.status).toBe(0);
-      expect(res.stdout).toContain("@simway/spica v");
+      try {
+        fs.symlinkSync(targetCli, symlinkPath);
+        const res = cp.spawnSync(symlinkPath, ["--version"], { encoding: "utf-8" });
+        expect(res.status).toBe(0);
+        expect(res.stdout).toContain("@simway/spica v");
+      } catch (err: any) {
+        // Skip symlink test on Windows without admin/Developer Mode (EPERM error)
+        if (process.platform === "win32" && err.code === "EPERM") {
+          console.log("ℹ️  Skipped symlink test on Windows (requires admin/Developer Mode)");
+        } else {
+          throw err;
+        }
+      }
     }
   });
 });

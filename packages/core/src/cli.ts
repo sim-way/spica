@@ -542,7 +542,7 @@ function runBuild(args: string[]): number {
     console.log(JSON.stringify({
       domain: validation.model.domainName,
       outputDir: base,
-      files: written.map((f) => path.relative(base, f)),
+      files: written.map((f) => path.relative(base, f).replace(/\\/g, "/")),
     }, null, 2));
   } else {
     console.log(`\n🏗️  Spica build complete for "${validation.model.domainName}":`);
