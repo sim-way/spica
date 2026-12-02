@@ -480,6 +480,7 @@ Every PR MUST include:
    - [x] No breaking schema changes without deprecation plan
    ```
 5. **No external dependencies in `packages/core`** (if adding deps, explain why and propose alternative)
+6. **Separate issues for unrelated pre-existing problems:** Do not fix unrelated pre-existing issues in a PR. Open a separate issue for each one (linked as `Refs #<number>` if relevant). Fix in-PR only bugs caused by or tightly coupled to the change.
 
 ---
 
