@@ -1,0 +1,22 @@
+{
+  "domainName": "billing",
+  "systemName": "Subscription Billing",
+  "systemDescription": "Reference lifecycle model for subscription billing scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Subscription",
+      "rootEntity": "Subscription",
+      "states": ["TRIALING", "ACTIVE", "PAST_DUE", "PAUSED", "CANCELED"],
+      "entities": [
+        {
+          "name": "Subscription",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

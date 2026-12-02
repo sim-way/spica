@@ -1,0 +1,22 @@
+{
+  "domainName": "users",
+  "systemName": "User Management",
+  "systemDescription": "Reference lifecycle model for legacy user controller scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "User",
+      "rootEntity": "User",
+      "states": ["ACTIVE", "SUSPENDED", "DELETED"],
+      "entities": [
+        {
+          "name": "User",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

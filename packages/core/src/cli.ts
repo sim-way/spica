@@ -37,6 +37,7 @@ import {
   type SkillAgent,
   type SkillScope,
 } from "./skillInstaller.js";
+import { evaluateAx, loadAxScenarios, parseAxArgs, type AxScenario } from "./eval/index.js";
 
 const VERSION = "0.0.14";
 
@@ -51,6 +52,7 @@ Usage:
 Commands:
   init [dir]                   Bootstrap IDE tooling (CLAUDE.md, CODEX.md, Cursor rules, .vscode/settings.json, Copilot)
   skill install [options]      Install spica-architect skill into local or global AI agent runtimes
+  eval ax [options]            Score recorded agent sandboxes against the AX benchmark suite
   new [domain]                 Scaffold a schema-compliant Open ADM model into .spica/ (1 non-anemic aggregate)
   validate <file>              Validate an Open ADM model for invariant soundness
   spec                         Print an offline summary of the Open ADM metamodel
@@ -74,6 +76,10 @@ Options:
   --actor <string>             Set primary actor for "new" (default: "Admin")
   --aggregate <string>         Set aggregate root name for "new" (default: domain name)
   --json                       Output machine-readable JSON (useful for AI agents & CI)
+  --scenario <id|all>          Select AX benchmark scenario (default: all)
+  --sandbox <dir>              Recorded AX sandbox root (default: OS temp directory)
+  --fixture <file>             Use a custom AX prompt catalog
+  --fail-under <score>         AX score threshold from 0 to 100 (default: 85)
   --version, -v                Print Spica CLI version
   --help, -h                   Show this help message
 
@@ -82,6 +88,8 @@ Examples:
   npx -y @simway/spica init . --ide copilot --force
   npx -y @simway/spica skill install
   npx -y @simway/spica skill install --agent claude --local --force
+  npx -y @simway/spica eval ax --agent claude --scenario scenario-1.1-openapi-billing
+  npx -y @simway/spica eval ax --agent all --sandbox ./ax-runs --json
   npx -y @simway/spica new OrderFulfillment
   npx -y @simway/spica new billing --actor Admin --title "Billing System" --aggregate Invoice
   npx -y @simway/spica new order-fulfillment --out specs/ --force --json
@@ -835,6 +843,41 @@ function runNew(args: string[]): number | Promise<number> {
   return writeScaffold(target, model, opts.force, opts.json);
 }
 
+function runEvalAx(args: string[]): number {
+  try {
+    const options = parseAxArgs(args);
+    const allScenarios = loadAxScenarios(options.fixture);
+    const scenarios: AxScenario[] = options.scenario === "all"
+      ? allScenarios
+      : allScenarios.filter((scenario) => scenario.id === options.scenario);
+    if (scenarios.length === 0) {
+      throw new Error(`Unknown AX scenario "${options.scenario}".`);
+    }
+
+    const report = evaluateAx({
+      agents: options.agents,
+      scenarios,
+      sandbox: options.sandbox,
+      failUnder: options.failUnder,
+    });
+    if (options.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      for (const result of report.results) {
+        console.log(`\n${result.agent} / ${result.scenario}: ${result.score}/100`);
+        for (const [name, resultCheck] of Object.entries(result.checks)) {
+          console.log(`  ${resultCheck.passed ? "PASS" : "FAIL"} ${name} (${resultCheck.score}/${resultCheck.maxScore}): ${resultCheck.detail}`);
+        }
+      }
+      console.log(`\nAX score: ${report.score}/100 (fail-under: ${report.failUnder})`);
+    }
+    return report.passed ? 0 : 1;
+  } catch (error) {
+    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+}
+
 export function runCli(args: string[]): number | Promise<number> {
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     printHelp();
@@ -874,6 +917,14 @@ export function runCli(args: string[]): number | Promise<number> {
 
   if (command === "build") {
     return runBuild(args.slice(1));
+  }
+
+  if (command === "eval") {
+    if (args[1] !== "ax") {
+      console.error(`Error: Unknown eval target "${args[1] ?? ""}". Usage: spica eval ax [options].`);
+      return 1;
+    }
+    return runEvalAx(args.slice(2));
   }
 
   const fileArg = args[1];

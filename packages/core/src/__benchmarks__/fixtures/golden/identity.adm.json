@@ -1,0 +1,22 @@
+{
+  "domainName": "identity",
+  "systemName": "Identity Management",
+  "systemDescription": "Reference lifecycle model for identity and MFA scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Identity",
+      "rootEntity": "Identity",
+      "states": ["UNENROLLED", "PENDING", "ACTIVE", "RECOVERY", "SUSPENDED"],
+      "entities": [
+        {
+          "name": "Identity",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

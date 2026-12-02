@@ -1,0 +1,22 @@
+{
+  "domainName": "orders",
+  "systemName": "Order Management",
+  "systemDescription": "Reference lifecycle model for order management scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Order",
+      "rootEntity": "Order",
+      "states": ["PENDING", "CONFIRMED", "FULFILLED", "CANCELED"],
+      "entities": [
+        {
+          "name": "Order",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

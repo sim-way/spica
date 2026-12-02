@@ -1,0 +1,102 @@
+name: AX Evaluation
+
+on:
+  pull_request:
+    paths:
+      - "skills/spica-architect/**"
+      - "packages/core/src/cli/**"
+      - "packages/core/src/cli.ts"
+      - "packages/core/src/domain/ast.ts"
+      - "packages/core/src/domain/admValidator.ts"
+      - "packages/core/src/eval/**"
+      - "packages/core/src/__benchmarks__/**"
+      - ".github/workflows/ax-eval.yml"
+  workflow_dispatch:
+
+jobs:
+  ax-baseline:
+    name: Run AX baseline scenarios
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: "9"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run AX baseline evaluation (scenario-1.1 and scenario-2.1)
+        run: |
+          pnpm -C packages/core run build
+          npx -y @simway/spica eval ax \
+            --agent claude \
+            --scenario scenario-1.1-openapi-billing \
+            --json > ax-results-1.1.json
+          
+          npx -y @simway/spica eval ax \
+            --agent claude \
+            --scenario scenario-2.1-pause-subscription \
+            --json > ax-results-2.1.json
+
+      - name: Check AX baseline scores
+        run: |
+          node -e "
+            const result1 = require('./ax-results-1.1.json');
+            const result2 = require('./ax-results-2.1.json');
+            console.log('Scenario 1.1 (OpenAPI billing):', JSON.stringify(result1, null, 2));
+            console.log('Scenario 2.1 (Pause subscription):', JSON.stringify(result2, null, 2));
+            
+            if (!result1.passed) {
+              console.error('❌ Scenario 1.1 baseline failed (score: ' + result1.score + '/100)');
+              process.exit(1);
+            }
+            if (!result2.passed) {
+              console.error('❌ Scenario 2.1 baseline failed (score: ' + result2.score + '/100)');
+              process.exit(1);
+            }
+            console.log('✅ All AX baseline scenarios passed');
+          "
+
+      - name: Upload AX results as artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ax-evaluation-results
+          path: |
+            ax-results-*.json
+          retention-days: 30
+
+  unit-tests:
+    name: Run AX unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: "9"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run eval unit tests
+        run: pnpm -C packages/core run test -- src/eval/eval.test.ts
+
+      - name: Run typecheck
+        run: pnpm -C packages/core run typecheck

@@ -1,0 +1,22 @@
+{
+  "domainName": "library",
+  "systemName": "Library Circulation",
+  "systemDescription": "Reference lifecycle model for overdue loan scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Loan",
+      "rootEntity": "Loan",
+      "states": ["ACTIVE", "OVERDUE", "RETURNED"],
+      "entities": [
+        {
+          "name": "Loan",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

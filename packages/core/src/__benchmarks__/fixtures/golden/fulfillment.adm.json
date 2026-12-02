@@ -1,0 +1,22 @@
+{
+  "domainName": "fulfillment",
+  "systemName": "Order Fulfillment",
+  "systemDescription": "Reference lifecycle model for fulfillment event-storming scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Fulfillment",
+      "rootEntity": "Fulfillment",
+      "states": ["PLACED", "PICKING", "PACKED", "SHIPPED", "DELIVERED"],
+      "entities": [
+        {
+          "name": "Fulfillment",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

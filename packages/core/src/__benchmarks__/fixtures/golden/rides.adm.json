@@ -1,0 +1,22 @@
+{
+  "domainName": "rides",
+  "systemName": "Ride Hailing",
+  "systemDescription": "Reference lifecycle model for ride-hailing scenarios.",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "author": "Spica AX Benchmark",
+  "aggregates": [
+    {
+      "name": "Trip",
+      "rootEntity": "Trip",
+      "states": ["REQUESTED", "MATCHED", "IN_PROGRESS", "COMPLETED", "CANCELED"],
+      "entities": [
+        {
+          "name": "Trip",
+          "fields": [
+            { "name": "$id", "type": "string", "required": true }
+          ]
+        }
+      ]
+    }
+  ]
+}
