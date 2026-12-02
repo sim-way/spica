@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { validateAdm } from "../admValidator.js";
+import { AX_PROMPTS_CATALOG } from "../__benchmarks__/ax-prompts.js";
 import { projectDddCrewMarkdown } from "../dddCrewProjector.js";
 import {
   projectDomainAggregateMap,
@@ -59,11 +59,6 @@ export interface AxEvaluationReport {
 export const AX_AGENTS = ["claude", "cursor", "codex"] as const;
 export type AxAgent = (typeof AX_AGENTS)[number];
 
-const AX_PROMPTS_PATH = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../src/__benchmarks__/ax-prompts.json",
-);
-
 const SCORE_WEIGHTS = {
   interception: 30,
   validation: 25,
@@ -111,11 +106,14 @@ function parseScenario(value: unknown, index: number): AxScenario {
   };
 }
 
-export function loadAxScenarios(fixturePath = AX_PROMPTS_PATH): AxScenario[] {
-  const raw: unknown = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
+export function loadAxScenarios(fixturePath?: string): AxScenario[] {
+  const raw: unknown = fixturePath
+    ? JSON.parse(fs.readFileSync(fixturePath, "utf-8"))
+    : AX_PROMPTS_CATALOG;
+  const source = fixturePath ?? "built-in catalog";
   const scenarios = Array.isArray(raw) ? raw : isRecord(raw) ? raw.scenarios : undefined;
   if (!Array.isArray(scenarios)) {
-    throw new Error(`AX fixture "${fixturePath}" must contain a scenarios array.`);
+    throw new Error(`AX fixture "${source}" must contain a scenarios array.`);
   }
   const parsed = scenarios.map(parseScenario);
   const ids = new Set<string>();
@@ -295,14 +293,14 @@ export function parseAxArgs(args: string[]): {
   agents: string[];
   scenario: string;
   sandbox: string;
-  fixture: string;
+  fixture?: string;
   json: boolean;
   failUnder: number;
 } {
   let agent = "claude";
   let scenario = "all";
   let sandbox = defaultAxSandbox();
-  let fixture = AX_PROMPTS_PATH;
+  let fixture: string | undefined;
   let json = false;
   let failUnder = 85;
   const valueOptions = new Set(["--agent", "--scenario", "--sandbox", "--fixture", "--fail-under"]);
