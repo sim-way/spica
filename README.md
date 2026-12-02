@@ -32,6 +32,7 @@ Spica is a Spec-Driven Development toolchain that transforms a machine-verifiabl
 | Domain Map | `spica project-domain-map <file>` | Aggregate boundaries & state lifecycles |
 | DDD Canvas | `spica build` | Team discovery & visual modeling |
 | OpenAPI 3.0 | `spica project-openapi <file>` | REST API contracts |
+| AX Evaluation | `spica eval ax` | AI agent capability assessment & benchmarking |
 
 **Why Open ADM?** Unlike OpenAPI (lacks state semantics), Prisma (no business operations), or TypeScript (no cross-system projections), Open ADM captures business semantics needed for AI agents, deterministic validation, and tech-agnostic intent.
 
@@ -80,6 +81,39 @@ npx -y @simway/spica project-c4 .spica/Billing.adm.json -o c4.mmd
 npx -y @simway/spica project-domain-map .spica/Billing.adm.json -o map.mmd
 npx -y @simway/spica project-openapi .spica/Billing.adm.json -o openapi.json
 ```
+
+---
+
+### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities
+
+Spica includes an **AX (Agent eXperience) evaluation harness** to benchmark how well AI agents handle complex domain modeling tasks. This is used internally to validate Spica's effectiveness with different AI coding agents.
+
+```bash
+# Evaluate all scenarios against a specific agent
+npx -y @simway/spica eval ax --agent claude
+
+# Evaluate a single scenario
+npx -y @simway/spica eval ax --scenario scenario-1.1-openapi-billing
+
+# Get detailed JSON results
+npx -y @simway/spica eval ax --agent claude --json
+
+# Set a passing threshold (default: 60/100)
+npx -y @simway/spica eval ax --agent claude --fail-under 70
+
+# Use a custom sandbox directory
+npx -y @simway/spica eval ax --sandbox /tmp/my-sandbox
+```
+
+**Scoring Rubric (100 points):**
+- **Interception (30pts)** — Agent creates ADM file at expected path
+- **Validation Execution (25pts)** — Transcript shows `spica validate` invocation
+- **AST Validity (25pts)** — ADM passes schema validation + contains required states
+- **Projection (20pts)** — Generated lens outputs match deterministic expectations
+
+**Supported Agents:** `claude`, `cursor`, `codex`, `all`
+
+**Available Scenarios:** 10 benchmark scenarios covering greenfield lens generation, lifecycle extension, direct DDD, refactoring, and multi-lens sync patterns.
 
 ---
 
