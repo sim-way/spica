@@ -105,12 +105,16 @@ spica project-openapi .spica/Billing.adm.json -o openapi.json
 
 Spica includes an **AX (Agent eXperience) evaluation harness** to benchmark how well AI agents handle complex domain modeling tasks. This is used internally to validate Spica's effectiveness with different AI coding agents.
 `spica eval ax` scores recorded AI-agent runs against domain-modeling scenarios.
-It is mainly for Spica contributors and agent/tool developers, not part of the
-usual modeling workflow.
+It is offline: it does not start an agent or call an LLM, and requires a
+previously populated sandbox. The CI workflow tests evaluator behavior using
+local fixtures; it does not publish benchmark scores.
 
 ```bash
-npx -y @simway/spica eval ax --agent claude
+npx -y @simway/spica eval ax --agent claude --sandbox ./ax-runs
 ```
+
+It is mainly for Spica contributors and agent/tool developers, not part of the
+usual modeling workflow.
 
 ---
 

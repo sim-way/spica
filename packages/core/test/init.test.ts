@@ -82,4 +82,16 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     expect(skill).toContain("Deterministic Projection & Permanent Anchor");
     expect(skill).toContain(".spica/<domain>.adm.json");
   });
+
+  it("advertises C4 context prompts and supports unratified non-interactive drafts", () => {
+    const skill = fs.readFileSync(SKILL_PATH, "utf-8");
+    const description = skill.match(/^description: (.+)$/m)?.[1];
+
+    expect(description).toMatch(/C4 system context diagram/i);
+    expect(description).toMatch(/architecture diagram/i);
+    expect(description).toMatch(/Open ADM/i);
+    expect(skill).toContain("In a non-interactive run where the user cannot respond");
+    expect(skill).toContain("do not wait for ratification");
+    expect(skill).toContain("Never present invented details as confirmed facts");
+  });
 });
