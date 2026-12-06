@@ -234,7 +234,7 @@ function runInit(args: string[]): number {
   console.log(`   • Cursor — open this folder; .cursor/rules/spica.mdc enforces Spica rules automatically.`);
   console.log(`   • VS Code — open this folder; *.adm.json files get schema-aware validation.`);
   console.log(`   • GitHub Copilot — open Copilot Chat; it reads .github/copilot-instructions.md automatically.`);
-  console.log(`\nValidate your first model: npx -y @simway/spica validate <domain>.adm.json\n`);
+  console.log(`\nValidate your first model: npx spica validate <domain>.adm.json\n`);
 
   return 0;
 }
