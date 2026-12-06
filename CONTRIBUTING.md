@@ -80,7 +80,8 @@ pnpm --filter web dev
 1. Fork the repo and create a feature branch (`git checkout -b feat/your-feature-name`).
 2. Ensure all tests and typechecks pass (`pnpm test && pnpm typecheck`).
 3. Write clean, conventional commit messages (`feat: ...`, `fix: ...`, `docs: ...`).
-4. Push your branch and open a Pull Request against `main`.
+4. Keep each PR scoped to its own change. If you find an unrelated pre-existing problem, open a separate issue for it instead of fixing it in your PR (unless it is caused by or tightly coupled to your change).
+5. Push your branch and open a Pull Request against `main`.
 
 ---
 

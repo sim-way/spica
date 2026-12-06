@@ -52,7 +52,7 @@ Usage:
 Commands:
   init [dir]                   Bootstrap IDE tooling (CLAUDE.md, CODEX.md, Cursor rules, .vscode/settings.json, Copilot)
   skill install [options]      Install spica-architect skill into local or global AI agent runtimes
-  eval ax [options]            Score recorded agent sandboxes against the AX benchmark suite
+  eval ax [options]            Score recorded agent sandboxes offline; does not run an agent or LLM
   new [domain]                 Scaffold a schema-compliant Open ADM model into .spica/ (1 non-anemic aggregate)
   validate <file>              Validate an Open ADM model for invariant soundness
   spec                         Print an offline summary of the Open ADM metamodel
@@ -88,7 +88,7 @@ Examples:
   npx -y @simway/spica init . --ide copilot --force
   npx -y @simway/spica skill install
   npx -y @simway/spica skill install --agent claude --local --force
-  npx -y @simway/spica eval ax --agent claude --scenario scenario-1.1-openapi-billing
+  npx -y @simway/spica eval ax --agent claude --scenario scenario-1.1-openapi-billing-detailed
   npx -y @simway/spica eval ax --agent all --sandbox ./ax-runs --json
   npx -y @simway/spica new OrderFulfillment
   npx -y @simway/spica new billing --actor Admin --title "Billing System" --aggregate Invoice
@@ -234,7 +234,7 @@ function runInit(args: string[]): number {
   console.log(`   • Cursor — open this folder; .cursor/rules/spica.mdc enforces Spica rules automatically.`);
   console.log(`   • VS Code — open this folder; *.adm.json files get schema-aware validation.`);
   console.log(`   • GitHub Copilot — open Copilot Chat; it reads .github/copilot-instructions.md automatically.`);
-  console.log(`\nValidate your first model: npx -y @simway/spica validate <domain>.adm.json\n`);
+  console.log(`\nValidate your first model: npx spica validate <domain>.adm.json\n`);
 
   return 0;
 }

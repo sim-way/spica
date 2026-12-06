@@ -22,9 +22,12 @@
 
 ### 🧠 What is Spica?
 
-Spica is a Spec-Driven Development toolchain that transforms a machine-verifiable domain model into architecture diagrams, API contracts, and project artifacts.
+Spica is a Spec-Driven Development toolchain that turns a machine-verifiable
+domain model into architecture diagrams, API contracts, and project artifacts.
 
-**Open ADM** (Application Domain Model) is a structured IR for business concepts: entities, lifecycle states, commands, events, and invariants. From this single source, Spica generates:
+**Open ADM** (Application Domain Model) is a structured format for business
+concepts such as entities, lifecycle states, commands, events, and invariants.
+Spica generates:
 
 | Output | Command | Purpose |
 | :--- | :--- | :--- |
@@ -32,9 +35,10 @@ Spica is a Spec-Driven Development toolchain that transforms a machine-verifiabl
 | Domain Map | `spica project-domain-map <file>` | Aggregate boundaries & state lifecycles |
 | DDD Canvas | `spica build` | Team discovery & visual modeling |
 | OpenAPI 3.0 | `spica project-openapi <file>` | REST API contracts |
-| AX Evaluation | `spica eval ax` | AI agent capability assessment & benchmarking |
+| Kiro Specs | `spica project-kiro <file>` | Requirements, design, and implementation tasks |
 
-**Why Open ADM?** Unlike OpenAPI (lacks state semantics), Prisma (no business operations), or TypeScript (no cross-system projections), Open ADM captures business semantics needed for AI agents, deterministic validation, and tech-agnostic intent.
+Open ADM provides one source of truth for deterministic validation and multiple
+technology-agnostic projections.
 
 ---
 
@@ -42,7 +46,7 @@ Spica is a Spec-Driven Development toolchain that transforms a machine-verifiabl
 
 **Use Spica for** stateful, multi-actor business systems, such as fintech, SaaS billing, ERP/CRM, logistics, healthcare, reservations, and workflow approval engines.
 
-**Do NOT use Spica for** compilers or parsers (including Spica itself), image/video codecs, pure algorithmic calculations, CLI utilities, or game loops. Use standard TypeScript, Rust, or Go for those.
+**Do NOT use Spica for** compilers or parsers (including Spica itself), image/video codecs, pure algorithmic calculations, CLI utilities, or game loops. Use a general-purpose programming language for those.
 
 ---
 
@@ -63,63 +67,60 @@ brew install sim-way/tap/spica
 irm https://spica.simway.io/install.ps1 | iex
 ```
 
-**Option 2: Node.js (`npx`, requires Node.js 20+)**
+These installers run downloaded scripts; inspect them first if you prefer.
+
+**Option 2: Node.js (requires Node.js 20+)**
+
+Install globally for regular use:
 
 ```bash
-# Initialize IDE tooling
-npx -y @simway/spica init
+npm install --global @simway/spica
+spica --version
+```
 
-# Create & validate a domain model
-npx -y @simway/spica new Billing --actor Admin --aggregate Invoice
-npx -y @simway/spica validate .spica/Billing.adm.json
+Without a global install, run commands as
+`npx -y @simway/spica <command>` instead of `spica <command>`. The examples
+below assume a global install.
 
-# Generate all projections
-npx -y @simway/spica build .spica/Billing.adm.json
+```bash
+# Initialize tooling for your IDE (replace vscode as needed)
+spica init --ide vscode
 
-# Or individual projections
-npx -y @simway/spica project-c4 .spica/Billing.adm.json -o c4.mmd
-npx -y @simway/spica project-domain-map .spica/Billing.adm.json -o map.mmd
-npx -y @simway/spica project-openapi .spica/Billing.adm.json -o openapi.json
+# Create and validate a domain model
+spica new Billing --actor Admin --aggregate Invoice
+spica validate .spica/Billing.adm.json
+
+# Build all projections; build also validates the model
+spica build .spica/Billing.adm.json
+
+# Or generate individual projections
+spica project-c4 .spica/Billing.adm.json -o c4.mmd
+spica project-domain-map .spica/Billing.adm.json -o map.mmd
+spica project-openapi .spica/Billing.adm.json -o openapi.json
 ```
 
 ---
 
-### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities
+### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities (for developers)
 
 Spica includes an **AX (Agent eXperience) evaluation harness** to benchmark how well AI agents handle complex domain modeling tasks. This is used internally to validate Spica's effectiveness with different AI coding agents.
+`spica eval ax` scores recorded AI-agent runs against domain-modeling scenarios.
+It is offline: it does not start an agent or call an LLM, and requires a
+previously populated sandbox. The CI workflow tests evaluator behavior using
+local fixtures; it does not publish benchmark scores.
 
 ```bash
-# Evaluate all scenarios against a specific agent
-npx -y @simway/spica eval ax --agent claude
-
-# Evaluate a single scenario
-npx -y @simway/spica eval ax --scenario scenario-1.1-openapi-billing
-
-# Get detailed JSON results
-npx -y @simway/spica eval ax --agent claude --json
-
-# Set a passing threshold (default: 60/100)
-npx -y @simway/spica eval ax --agent claude --fail-under 70
-
-# Use a custom sandbox directory
-npx -y @simway/spica eval ax --sandbox /tmp/my-sandbox
+npx -y @simway/spica eval ax --agent claude --sandbox ./ax-runs
 ```
 
-**Scoring Rubric (100 points):**
-- **Interception (30pts)** — Agent creates ADM file at expected path
-- **Validation Execution (25pts)** — Transcript shows `spica validate` invocation
-- **AST Validity (25pts)** — ADM passes schema validation + contains required states
-- **Projection (20pts)** — Generated lens outputs match deterministic expectations
-
-**Supported Agents:** `claude`, `cursor`, `codex`, `all`
-
-**Available Scenarios:** 10 benchmark scenarios covering greenfield lens generation, lifecycle extension, direct DDD, refactoring, and multi-lens sync patterns.
+It is mainly for Spica contributors and agent/tool developers, not part of the
+usual modeling workflow.
 
 ---
 
 ### 🤖 Supported AI Coding Agents
 
-Spica provides two built-in commands for AI agent integration (plus the external `skills` CLI):
+Spica can install agent skills and configure IDE project files:
 
 | Agent / IDE | `spica skill install` (`SKILL.md`) | `spica init` (Project Config) |
 | :--- | :--- | :--- |
@@ -130,28 +131,16 @@ Spica provides two built-in commands for AI agent integration (plus the external
 | **OpenClaw** | ✅ `--agent openclaw` (`.openclaw/skills/`) | — |
 
 ```bash
-# Auto-detect & install skill into ~/.claude, ~/.cursor, ~/.openclaw, ~/.codex, ~/.copilot
+# Auto-detect the installed agent
 npx -y @simway/spica skill install
 
-# Target a specific agent or install into the current project (--local)
-npx -y @simway/spica skill install --agent codex
+# Install for a specific agent in this project
 npx -y @simway/spica skill install --agent copilot --local
-
-# Or install via the external skills CLI
-npx skills add sim-way/spica --skill spica-architect
 ```
 
 ---
 
 ### 🛠️ Local Development
-
-```bash
-git clone https://github.com/sim-way/spica.git
-cd spica
-pnpm install
-pnpm dev       # Launch dev server
-pnpm test      # Run tests
-```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contribution guidelines.
 
@@ -161,4 +150,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contri
 
 - 🤖 [Claude Code & Agent Skill](skills/spica-architect/SKILL.md)
 - 🤖 [Spica Architect Prompt](prompts/spica-architect.md)
-- ⚖️ [License](LICENSE) — Apache 2.0

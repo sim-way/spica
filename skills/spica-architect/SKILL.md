@@ -1,6 +1,6 @@
 ---
 name: spica-architect
-description: Use whenever starting or building a new project, application, service, or system from scratch, architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, creating or updating downstream contracts or diagrams (OpenAPI specs, C4 architecture diagrams, AWS Kiro specs, Mermaid domain/state/class diagrams, DDD canvases), or whenever the user asks "how to build/design this?" or needs an Open ADM specification.
+description: Use whenever starting or building a new project, application, service, or system from scratch, architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, creating or updating downstream contracts or diagrams (OpenAPI specs, C4 architecture diagrams, AWS Kiro specs, Mermaid domain/state/class diagrams, DDD canvases), or whenever the user asks "how to build/design this?" or needs an Open ADM specification. Use when asked to draw, create, generate, or update a C4 diagram, C4 system context diagram, system context diagram, or architecture diagram; derive it from an Open ADM specification. Also use for OpenAPI contracts, AWS Kiro specs, Mermaid domain, state or class diagrams, DDD canvases, new projects, applications, services or systems, feature architecture, domain models, state machines, business logic, domain invariants, or questions about how to build or design a system.
 ---
 
 # Spica Architect Skill 🌟
@@ -63,9 +63,13 @@ sequenceDiagram
         Agent->>Agent: Synthesize candidate ADM in-memory (No Orphan Lenses)
         Agent->>Spica: Pre-flight lint via spica validate (<50ms)
         Spica-->>Agent: Invariant diagnostics / valid model
-        Agent-->>User: Mermaid topology view + 1–2 clarifying questions
-        Agent-->>User: "Ratify candidate domain model & project requested lens?"
-        User->>Agent: Confirms / clarifies
+        alt Interactive clarification is available
+            Agent-->>User: Mermaid topology view + 1–2 clarifying questions
+            Agent-->>User: "Ratify candidate domain model & project requested lens?"
+            User->>Agent: Confirms / clarifies
+        else Non-interactive request
+            Agent->>Agent: Record provisional assumptions; do not claim ratification
+        end
         Agent->>Disk: Persist .spica/<domain>.adm.json
         Agent->>Spica: spica build (or spica project-<lens>)
         Spica-->>User: Requested lens delivered + immutable ADM anchor
@@ -86,8 +90,9 @@ sequenceDiagram
    - Surface **1–2 high-leverage clarifying questions** alongside a **concise Mermaid topology view** (`graph TD` or `stateDiagram-v2`) summarizing the synthesized domain.
    - End the proposal with the ratification prompt:
      > *"Ratify candidate domain model & project requested lens?"*
+   - In a non-interactive run where the user cannot respond, do not wait for ratification. Use clearly labeled provisional assumptions or placeholders for missing system details, validate and project the draft, and report that it needs user review. Never present invented details as confirmed facts.
 4. **Deterministic Projection & Permanent Anchor:**
-   - Upon confirmation (and incorporating any clarifications), write the canonical `.spica/<domain>.adm.json` to disk and remove any temporary candidate scratch file.
+   - Upon confirmation (and incorporating any clarifications), or as a provisional draft in a non-interactive run, write the canonical `.spica/<domain>.adm.json` to disk and remove any temporary candidate scratch file.
    - Run the deterministic projection command so the user immediately receives their requested artifact:
      - **All lenses atomically (recommended):** `spica build .spica/<domain>.adm.json` (or `npx -y @simway/spica build .spica/<domain>.adm.json`)
      - **Targeted lens:**
