@@ -1,0 +1,30 @@
+{
+  "name": "@simway/spica-eval",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Promptfoo-powered live evaluation harness for Spica coding-agent workflows",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "pretest": "pnpm --filter @simway/spica build",
+    "pretypecheck": "pnpm --filter @simway/spica build",
+    "preeval": "pnpm --filter @simway/spica-eval... build",
+    "eval": "node scripts/run-eval.mjs"
+  },
+  "dependencies": {
+    "@simway/spica": "workspace:*",
+    "cross-spawn": "^7.0.6",
+    "promptfoo": "0.120.0"
+  },
+  "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,23 @@
+prompts:
+  - "{{task}}"
+
+providers:
+  - id: file://dist/promptfoo-provider.js
+    label: claude
+    config:
+      agent: claude
+  - id: file://dist/promptfoo-provider.js
+    label: cursor
+    config:
+      agent: cursor
+  - id: file://dist/promptfoo-provider.js
+    label: codex
+    config:
+      agent: codex
+
+tests: file://.spica-eval/tests.json
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: "JSON.parse(output).passed === true"

@@ -28,7 +28,7 @@
   ],
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/vendor-skill.mjs && node scripts/generate-schema.mjs && node scripts/copy-benchmarks.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/vendor-skill.mjs && node scripts/generate-schema.mjs",
     "prepack": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"

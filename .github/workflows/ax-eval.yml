@@ -4,12 +4,11 @@ on:
   pull_request:
     paths:
       - "skills/spica-architect/**"
-      - "packages/core/src/cli/**"
-      - "packages/core/src/cli.ts"
-      - "packages/core/src/domain/ast.ts"
-      - "packages/core/src/domain/admValidator.ts"
-      - "packages/core/src/eval/**"
-      - "packages/core/src/__benchmarks__/**"
+      - "packages/eval/**"
+      - "packages/core/src/schema.ts"
+      - "packages/core/src/admValidator.ts"
+      - "packages/core/src/*Projector.ts"
+      - "packages/core/src/index.ts"
       - ".github/workflows/ax-eval.yml"
   workflow_dispatch:
 
@@ -21,21 +20,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: "9"
+          node-version: "22"
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Run eval unit tests
-        run: pnpm -C packages/core run test -- src/eval/eval.test.ts
+        run: pnpm -C packages/eval test
 
       - name: Run typecheck
-        run: pnpm -C packages/core run typecheck
+        run: pnpm -C packages/eval typecheck

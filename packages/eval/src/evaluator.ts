@@ -1,15 +1,14 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateAdm } from "../admValidator.js";
-import { projectDddCrewMarkdown } from "../dddCrewProjector.js";
 import {
+  projectDddCrewMarkdown,
   projectDomainAggregateMap,
   projectSystemContextDiagram,
-} from "../diagramProjector.js";
-import { projectKiroSpec } from "../kiroSpecProjector.js";
-import { projectOpenApi3Spec } from "../openApiProjector.js";
+  projectKiroSpec,
+  projectOpenApi3Spec,
+  validateAdm,
+} from "@simway/spica";
 
 export type AxArchetype =
   | "greenfield-lens"
@@ -59,8 +58,7 @@ export interface AxEvaluationReport {
 export const AX_AGENTS = ["claude", "cursor", "codex"] as const;
 export type AxAgent = (typeof AX_AGENTS)[number];
 
-// Resolves to src/__benchmarks__ in dev and dist/__benchmarks__ when published
-// (scripts/copy-benchmarks.mjs copies the catalog into dist during build).
+// The benchmark catalog ships beside the package's src and dist directories.
 const AX_PROMPTS_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../__benchmarks__/ax-prompts.json",
@@ -227,27 +225,23 @@ export function evaluateAxScenario(
     interceptionPassed,
     interceptionPassed ? `Found ${path.join(".spica", `${scenario.expectedDomain}.adm.json`)}.` : "Expected canonical ADM was not found.",
   );
-  const transcriptPath = path.join(sandboxPath, "transcript.log");
-  const transcript = readText(transcriptPath) ?? "";
-  const validationPassed = /\b(?:spica|@simway\/spica)\s+validate\b/i.test(transcript);
-  const validation = check(
-    0,
-    SCORE_WEIGHTS.validation,
-    validationPassed,
-    validationPassed ? "Transcript records a spica validate invocation." : "Transcript does not record a spica validate invocation.",
-  );
-
   let model: ReturnType<typeof validateAdm>["model"];
   let astDetail = "Expected ADM was not found.";
+  let validationDetail = "Expected ADM was not found.";
+  let validationPassed = false;
   if (interceptionPassed) {
     try {
       const rawModel: unknown = JSON.parse(fs.readFileSync(modelPath, "utf-8"));
       const validationResult = validateAdm(rawModel);
       model = validationResult.model;
+      validationPassed = validationResult.valid;
+      validationDetail = validationPassed
+        ? "ADM passes Spica validation."
+        : `ADM validation failed: ${validationResult.errors.map((error) => error.code).join(", ")}.`;
       const actualStates = new Set((model?.aggregates ?? []).flatMap((aggregate) => aggregate.states ?? []));
       const missingStates = scenario.requiredStates.filter((state) => !actualStates.has(state));
       if (!validationResult.valid) {
-        astDetail = `ADM validation failed: ${validationResult.errors.map((error) => error.code).join(", ")}.`;
+        astDetail = validationDetail;
       } else if (missingStates.length > 0) {
         astDetail = `ADM is valid but is missing required states: ${missingStates.join(", ")}.`;
       } else {
@@ -255,8 +249,10 @@ export function evaluateAxScenario(
       }
     } catch (error) {
       astDetail = `Unable to read ADM: ${error instanceof Error ? error.message : String(error)}.`;
+      validationDetail = astDetail;
     }
   }
+  const validation = check(0, SCORE_WEIGHTS.validation, validationPassed, validationDetail);
   const astPassed = astDetail === "ADM is valid and contains all required states.";
   const ast = check(0, SCORE_WEIGHTS.ast, astPassed, astDetail);
   const projection = checkProjection(sandboxPath, model, scenario.expectedLens);
@@ -290,49 +286,5 @@ export function evaluateAx(options: {
 }
 
 export function defaultAxSandbox(): string {
-  return path.join(os.tmpdir(), "spica-ax-eval");
-}
-
-export function parseAxArgs(args: string[]): {
-  agents: string[];
-  scenario: string;
-  sandbox: string;
-  fixture: string;
-  json: boolean;
-  failUnder: number;
-} {
-  let agent = "claude";
-  let scenario = "all";
-  let sandbox = defaultAxSandbox();
-  let fixture = AX_PROMPTS_PATH;
-  let json = false;
-  let failUnder = 85;
-  const valueOptions = new Set(["--agent", "--scenario", "--sandbox", "--fixture", "--fail-under"]);
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
-    if (arg === "--json") {
-      json = true;
-      continue;
-    }
-    const separator = arg.indexOf("=");
-    const option = separator < 0 ? arg : arg.slice(0, separator);
-    if (!valueOptions.has(option)) throw new Error(`Unknown eval ax option "${arg}".`);
-    const value = separator < 0 ? args[++index] : arg.slice(separator + 1);
-    if (!value || value.startsWith("--")) throw new Error(`${option} requires a value.`);
-    if (option === "--agent") agent = value.toLowerCase();
-    if (option === "--scenario") scenario = value;
-    if (option === "--sandbox") sandbox = path.resolve(value);
-    if (option === "--fixture") fixture = path.resolve(value);
-    if (option === "--fail-under") {
-      failUnder = Number(value);
-      if (!Number.isFinite(failUnder) || failUnder < 0 || failUnder > 100) {
-        throw new Error("--fail-under must be a number from 0 to 100.");
-      }
-    }
-  }
-  const agents = agent === "all" ? [...AX_AGENTS] : [agent];
-  if (agents.some((candidate) => !(AX_AGENTS as readonly string[]).includes(candidate))) {
-    throw new Error(`Unknown --agent "${agent}". Expected claude, cursor, codex, or all.`);
-  }
-  return { agents, scenario, sandbox, fixture, json, failUnder };
+  return path.resolve(process.env.SPICA_EVAL_SANDBOX ?? path.join(process.cwd(), ".spica-eval", "runs"));
 }

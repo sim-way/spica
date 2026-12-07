@@ -8,3 +8,4 @@ coverage
 releases/
 *.tgz
 .kiro/
+/packages/eval/.spica-eval/
