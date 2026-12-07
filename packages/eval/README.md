@@ -1,55 +1,128 @@
 # Spica AX Evaluation
 
-This package uses Promptfoo to run Claude Code, Cursor Agent, and Codex CLI
-against Spica domain-modeling scenarios. Each invocation gets its own directory
-under `.spica-eval/runs/`; the evaluator scores the resulting ADM, validation,
-required lifecycle states, and generated projection deterministically.
+This package uses Promptfoo to test how Claude Code, Cursor Agent, Codex CLI,
+and GitHub Copilot use Spica in a concrete project. The project directory you
+run the command from is the evaluation target: each agent inspects and works
+directly in that project while completing the fixed domain-modeling scenarios.
+Spica validation, required lifecycle states, and generated projections are
+scored deterministically.
 
 ## Run
 
-From the repository root:
+Install the checkout's command globally once (from the Spica repository root):
+
+```powershell
+pnpm --filter @simway/spica-eval... build
+Push-Location packages/eval
+npm link
+Pop-Location
+```
+
+Then change to the project you want to evaluate and run:
+
+```powershell
+spica-eval eval
+```
+
+For contributors running the package from the Spica monorepo root (this
+evaluates Spica's own repository):
 
 ```powershell
 pnpm --filter @simway/spica-eval eval
 ```
 
-By default this runs every benchmark scenario with all three agents. That can
+This workspace command runs the package script in `packages/eval`; its output
+is stored under the selected project root's `.spica-eval`. You do not need it
+when running the globally linked CLI from another project.
+
+Agents run with the selected project as their working directory and may change
+project files. The benchmark writes ADM files under `.spica/` and projections
+at their normal project paths; reports and transcripts are saved under
+`.spica-eval/`. Run it against a disposable checkout or a clean branch if you
+need to review or discard agent changes safely.
+
+By default this runs every benchmark scenario with all four agents. That can
 make many paid LLM calls. Start with one scenario using
 `SPICA_EVAL_SCENARIO=scenario-1.1-openapi-billing-detailed` to limit the run.
 In PowerShell:
 
 ```powershell
 $env:SPICA_EVAL_SCENARIO = "scenario-1.1-openapi-billing-detailed"
-pnpm --filter @simway/spica-eval eval
+spica-eval eval
 ```
 
 To run one agent, pass Promptfoo's provider filter:
 
 ```powershell
-pnpm --filter @simway/spica-eval eval -- --filter-providers claude
+spica-eval eval --filter-providers claude
 ```
 
-Promptfoo CLI options can be passed through the package script. Promptfoo
-telemetry and update checks are disabled by default.
+For GitHub Copilot only:
+
+```powershell
+spica-eval eval --filter-providers github-copilot
+```
+
+Promptfoo CLI options can be passed through the command. Promptfoo telemetry
+and update checks are disabled by default. The global link points to this
+checkout, so rebuild it with `pnpm --filter @simway/spica-eval... build` after
+changing eval sources.
+
+To run the Copilot skill-trigger check from the supplied Promptfoo setup:
+
+```powershell
+spica-eval copilot-skill
+```
+
+Override the prompt without editing the Promptfoo config:
+
+```powershell
+spica-eval copilot-skill --input "Inspect this project's source and model its domain with Spica."
+```
+
+Or set `SPICA_EVAL_INPUT` for a multiline prompt:
+
+```powershell
+$env:SPICA_EVAL_INPUT = @'
+Inspect this project's source code and model its business domain.
+Use spica-architect, save the ADM under .spica/, validate it, and generate
+the C4 system context diagram with Spica.
+'@
+spica-eval copilot-skill
+```
+
+The default `input` prompt asks Copilot to inspect the selected project's source,
+invoke `spica-architect`, and create or update `.spica/<domain>.adm.json` and
+its C4 context diagram using Spica. The check confirms the skill invocation
+and generated files. Copilot runs in the selected project directory, and its
+ADM and projection remain there; the Promptfoo report is saved under
+`.spica-eval/`. To test a different project, change to that project's root
+before running the command. From the monorepo, use
+`pnpm --filter @simway/spica-eval eval:copilot-skill` to evaluate the
+repository root.
 
 The agent CLIs must be installed and authenticated. Defaults are `claude -p`,
-`agent -p` (Cursor Agent), and `codex exec --full-auto`. Override an executable
-with `SPICA_EVAL_<AGENT>_BIN` or its argument vector with
-`SPICA_EVAL_<AGENT>_ARGS`, where `<AGENT>` is `CLAUDE`, `CURSOR`, or `CODEX`.
-Argument overrides must be JSON string arrays; `{{prompt}}` and `{{workspace}}`
-are substituted as individual arguments, without a shell.
+`agent -p` (Cursor Agent), `codex exec --full-auto`, and `copilot -p` with
+`--allow-all --no-ask-user --output-format json`. Override an executable with
+`SPICA_EVAL_<AGENT>_BIN` or its argument vector with
+`SPICA_EVAL_<AGENT>_ARGS`, where `<AGENT>` is `CLAUDE`, `CURSOR`, `CODEX`, or
+`COPILOT`. Argument overrides must be JSON string arrays; `{{prompt}}` and
+`{{workspace}}` are substituted as individual arguments, without a shell.
 
 Other options:
 
-- `SPICA_EVAL_SANDBOX`: output root for run workspaces.
+- `SPICA_EVAL_SANDBOX`: base directory for per-run transcripts and metadata;
+  agents still work directly in the selected project.
 - `SPICA_EVAL_FAIL_UNDER`: per-scenario passing threshold (default `85`).
 - `SPICA_EVAL_AGENT_TIMEOUT_MS`: agent timeout (default 15 minutes).
 
 ## Safety and CI
 
-The provider launches the configured local executable with the current
-environment and credentials, in a per-scenario working directory. This is not
-an OS-level security sandbox: coding agents may access anything permitted to
-the current account. Use trusted prompts and agent CLIs, and use a disposable
-container or VM for stronger isolation. Unit tests use local fixtures and do
-not invoke an agent or contact an LLM.
+The AX provider launches the configured local executable with the current
+environment and credentials, with the selected project as its working
+directory. This is not an OS-level security sandbox: coding agents may access
+anything permitted to the current account. Use trusted prompts and agent
+CLIs, and use a disposable container or VM for stronger isolation. Unit tests
+use local fixtures and do not invoke an agent or contact an LLM. Both
+evaluation commands make real LLM calls; the Copilot provider and
+skill-trigger check pass `--allow-all` to Copilot CLI.

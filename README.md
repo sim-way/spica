@@ -103,10 +103,13 @@ spica project-openapi .spica/Billing.adm.json -o openapi.json
 
 ### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities (for developers)
 
-Spica includes an isolated **AX (Agent eXperience) evaluation package** that
+Spica includes a separate **AX (Agent eXperience) evaluation package** that
 uses Promptfoo to run coding agents against domain-modeling scenarios and score
-their outputs. Agent runs call the configured LLM and may execute commands in
-their scenario workspaces; run them only with trusted agent CLIs and credentials.
+their outputs in a concrete project. The directory from which the eval is run
+is the target: agents inspect and work directly in it, so they may change
+project files. From the Spica repository root, this command evaluates Spica
+itself. Agent runs call the configured LLM and may execute commands; run them
+only with trusted agent CLIs and credentials.
 
 ```bash
 pnpm --filter @simway/spica-eval eval

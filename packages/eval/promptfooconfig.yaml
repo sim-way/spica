@@ -14,6 +14,10 @@ providers:
     label: codex
     config:
       agent: codex
+  - id: file://dist/promptfoo-provider.js
+    label: github-copilot
+    config:
+      agent: copilot
 
 tests: file://.spica-eval/tests.json
 

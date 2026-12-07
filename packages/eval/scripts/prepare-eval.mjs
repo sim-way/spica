@@ -25,7 +25,8 @@ const runId = `${new Date().toISOString().replaceAll(/[^0-9]/g, "")}-${crypto.ra
 const tests = selectedScenarios.map((scenario) => ({
   vars: {
     task: [
-      "You are evaluating Spica's Open ADM workflow. Work only in the current directory.",
+      "You are evaluating Spica usage in this existing project. Inspect the project files first to understand its domain and architecture.",
+      "Work directly in this project directory. Keep changes limited to the requested Spica ADM and generated projections; do not modify unrelated application files.",
       `Create the canonical model at .spica/${scenario.expectedDomain}.adm.json.`,
       `Run \`npx --yes @simway/spica validate .spica/${scenario.expectedDomain}.adm.json\` before projecting.`,
       `Then run \`npx --yes @simway/spica build .spica/${scenario.expectedDomain}.adm.json --out .\` to generate projections.`,

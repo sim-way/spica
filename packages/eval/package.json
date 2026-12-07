@@ -2,6 +2,9 @@
   "name": "@simway/spica-eval",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "spica-eval": "./bin/spica-eval.mjs"
+  },
   "description": "Promptfoo-powered live evaluation harness for Spica coding-agent workflows",
   "type": "module",
   "engines": {
@@ -14,7 +17,8 @@
     "pretest": "pnpm --filter @simway/spica build",
     "pretypecheck": "pnpm --filter @simway/spica build",
     "preeval": "pnpm --filter @simway/spica-eval... build",
-    "eval": "node scripts/run-eval.mjs"
+    "eval": "node scripts/run-eval.mjs",
+    "eval:copilot-skill": "node bin/spica-eval.mjs copilot-skill"
   },
   "dependencies": {
     "@simway/spica": "workspace:*",

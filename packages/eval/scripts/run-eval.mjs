@@ -1,45 +1,35 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(import.meta.url);
-const promptfooEntry = require.resolve("promptfoo");
-const promptfooCli = path.join(path.dirname(promptfooEntry), "main.js");
-
-const preparation = spawnSync(
-  process.execPath,
-  [path.join(packageRoot, "scripts", "prepare-eval.mjs")],
-  { cwd: packageRoot, env: process.env, stdio: "inherit" },
+const projectRoot = path.resolve(
+  process.env.SPICA_EVAL_PROJECT_ROOT ?? process.env.INIT_CWD ?? process.cwd(),
 );
-if (preparation.error) throw preparation.error;
-if (preparation.status !== 0) {
-  process.exitCode = preparation.status ?? 1;
-} else {
-  const forwardedArgs = process.argv.slice(2);
-  if (forwardedArgs[0] === "--") forwardedArgs.shift();
-  const promptfooEnv = {
-    ...process.env,
-    PROMPTFOO_DISABLE_TELEMETRY: process.env.PROMPTFOO_DISABLE_TELEMETRY ?? "true",
-    PROMPTFOO_DISABLE_UPDATE: process.env.PROMPTFOO_DISABLE_UPDATE ?? "true",
-  };
-  const evaluation = spawnSync(
-    process.execPath,
-    [
-      promptfooCli,
-      "eval",
-      "--config",
-      "promptfooconfig.yaml",
-      "--no-cache",
-      "--max-concurrency",
-      "1",
-      "--output",
-      ".spica-eval/results.json",
-      ...forwardedArgs,
-    ],
-    { cwd: packageRoot, env: promptfooEnv, stdio: "inherit" },
-  );
-  if (evaluation.error) throw evaluation.error;
-  process.exitCode = evaluation.status ?? 1;
-}
+const args = process.argv.slice(2);
+if (args[0] === "--") args.shift();
+
+const env = {
+  ...process.env,
+  SPICA_EVAL_PROJECT_ROOT: projectRoot,
+  SPICA_EVAL_SANDBOX: path.resolve(
+    projectRoot,
+    process.env.SPICA_EVAL_SANDBOX ?? path.join(projectRoot, ".spica-eval", "runs"),
+  ),
+  SPICA_EVAL_OUTPUT:
+    process.env.SPICA_EVAL_OUTPUT ?? path.join(projectRoot, ".spica-eval", "results.json"),
+};
+const evaluation = spawnSync(
+  process.execPath,
+  [
+    path.join(packageRoot, "scripts", "run-promptfoo.mjs"),
+    "promptfooconfig.yaml",
+    env.SPICA_EVAL_OUTPUT,
+    "--prepare",
+    "--",
+    ...args,
+  ],
+  { cwd: packageRoot, env, stdio: "inherit" },
+);
+if (evaluation.error) throw evaluation.error;
+process.exitCode = evaluation.status ?? 1;

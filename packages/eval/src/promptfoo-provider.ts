@@ -10,6 +10,7 @@ import type {
 } from "promptfoo";
 import {
   AX_AGENTS,
+  defaultAxProjectRoot,
   defaultAxSandbox,
   evaluateAxScenario,
   loadAxScenarios,
@@ -31,6 +32,10 @@ const DEFAULT_COMMANDS: Record<AxAgent, { command: string; args: string[] }> = {
   codex: {
     command: "codex",
     args: ["exec", "--full-auto", "{{prompt}}"],
+  },
+  copilot: {
+    command: "copilot",
+    args: ["-p", "{{prompt}}", "--allow-all", "--no-ask-user", "--output-format", "json"],
   },
 };
 
@@ -211,29 +216,31 @@ export default class SpicaAgentProvider implements ApiProvider {
       if (!scenario) throw new Error(`Unknown AX scenario "${scenarioId}".`);
 
       const sandboxPath = path.join(defaultAxSandbox(), runId, this.agent, scenario.id);
+      const projectRoot = defaultAxProjectRoot();
       fs.mkdirSync(sandboxPath, { recursive: true });
       const failUnder = Number(process.env.SPICA_EVAL_FAIL_UNDER ?? 85);
       if (!Number.isFinite(failUnder) || failUnder < 0 || failUnder > 100) {
         throw new Error("SPICA_EVAL_FAIL_UNDER must be a number from 0 to 100.");
       }
-      const invocation = resolveAgentCommand(this.agent, prompt, sandboxPath);
+      const invocation = resolveAgentCommand(this.agent, prompt, projectRoot);
       await runAgentCommand(
         invocation,
-        sandboxPath,
+        projectRoot,
         path.join(sandboxPath, "transcript.log"),
         getTimeout(),
         options?.abortSignal,
       );
 
-      const result = evaluateAxScenario(scenario, this.agent, sandboxPath);
+      const result = evaluateAxScenario(scenario, this.agent, projectRoot);
       return {
         output: JSON.stringify({
           ...result,
           passed: result.score >= failUnder,
           failUnder,
           sandboxPath,
+          projectRoot,
         }),
-        metadata: { sandboxPath, scenarioId, agent: this.agent },
+        metadata: { sandboxPath, scenarioId, agent: this.agent, projectRoot },
       };
     } catch (error) {
       return {

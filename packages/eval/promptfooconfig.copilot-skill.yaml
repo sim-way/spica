@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: 'spica-architect derives an ADM from the target project for a C4 prompt'
+
+prompts:
+  - '{{input}}'
+
+providers:
+  - 'exec: node scripts/promptfoo-copilot-skill.cjs'
+
+evaluateOptions:
+  maxConcurrency: 1
+
+tests:
+  - assert:
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          return r.skills.includes('spica-architect');
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          return r.files.some((f) => /^\.spica[\\/][^\\/]+\.adm\.json$/.test(f));
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          const diagram = Object.entries(r.contents).find(([f]) => f.endsWith('system-context.mmd'));
+          return diagram?.[1].includes('C4Context') ?? false;

@@ -55,7 +55,7 @@ export interface AxEvaluationReport {
   results: AxScenarioResult[];
 }
 
-export const AX_AGENTS = ["claude", "cursor", "codex"] as const;
+export const AX_AGENTS = ["claude", "cursor", "codex", "copilot"] as const;
 export type AxAgent = (typeof AX_AGENTS)[number];
 
 // The benchmark catalog ships beside the package's src and dist directories.
@@ -287,4 +287,10 @@ export function evaluateAx(options: {
 
 export function defaultAxSandbox(): string {
   return path.resolve(process.env.SPICA_EVAL_SANDBOX ?? path.join(process.cwd(), ".spica-eval", "runs"));
+}
+
+export function defaultAxProjectRoot(): string {
+  return path.resolve(
+    process.env.SPICA_EVAL_PROJECT_ROOT ?? process.env.INIT_CWD ?? process.cwd(),
+  );
 }
