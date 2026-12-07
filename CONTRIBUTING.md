@@ -48,6 +48,22 @@ pnpm build
 pnpm test
 ```
 
+### Open ADM workspace files
+
+The hidden `.spica/` directory at a project's root is the default location for
+that project's Open ADM source models; it is not a cache or build-output
+directory. For example, `spica new Billing` creates
+`.spica/Billing.adm.json`. Keep the model under version control so its domain
+specification can be reviewed and evolved with the project.
+
+`spica build` without a file argument discovers a single `.adm.json` file in
+`.spica/` first. If none is present, it checks the project root. If there are
+multiple models in `.spica/`, pass the intended file explicitly, for example:
+
+```bash
+spica build .spica/Billing.adm.json
+```
+
 ---
 
 ## 🧪 Testing & Verification
