@@ -18,7 +18,7 @@
     "pretypecheck": "pnpm --filter @simway/spica build",
     "preeval": "pnpm --filter @simway/spica-eval... build",
     "eval": "node scripts/run-eval.mjs",
-    "eval:copilot-skill": "node bin/spica-eval.mjs copilot-skill"
+    "eval:skill": "node bin/spica-eval.mjs skill"
   },
   "dependencies": {
     "@simway/spica": "workspace:*",

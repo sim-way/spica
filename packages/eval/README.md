@@ -68,16 +68,19 @@ and update checks are disabled by default. The global link points to this
 checkout, so rebuild it with `pnpm --filter @simway/spica-eval... build` after
 changing eval sources.
 
-To run the Copilot skill-trigger check from the supplied Promptfoo setup:
+Run the skill-trigger check with the agent you want to test:
 
 ```powershell
-spica-eval copilot-skill
+spica-eval skill --agent claude
+spica-eval skill --agent codex
+spica-eval skill --agent cursor
+spica-eval skill --agent copilot
 ```
 
 Override the prompt without editing the Promptfoo config:
 
 ```powershell
-spica-eval copilot-skill --input "Inspect this project's source and model its domain with Spica."
+spica-eval skill --agent claude --input "Inspect this project's source and model its domain with Spica."
 ```
 
 Or set `SPICA_EVAL_INPUT` for a multiline prompt:
@@ -85,35 +88,41 @@ Or set `SPICA_EVAL_INPUT` for a multiline prompt:
 ```powershell
 $env:SPICA_EVAL_INPUT = @'
 Inspect this project's source code and model its business domain.
-Use spica-architect, save the ADM under .spica/, validate it, and generate
-the C4 system context diagram with Spica.
+Use spica-architect, save the ADM under .spica/, and validate it with Spica.
 '@
-spica-eval copilot-skill
+spica-eval skill --agent claude
 ```
 
-The default `input` prompt asks Copilot to inspect the selected project's source,
-invoke `spica-architect`, and create or update `.spica/<domain>.adm.json` and
-its C4 context diagram using Spica. The check confirms the skill invocation
-and generated files. Copilot runs in the selected project directory, and its
-ADM and projection remain there; the Promptfoo report is saved under
-`.spica-eval/`. To test a different project, change to that project's root
-before running the command. From the monorepo, use
-`pnpm --filter @simway/spica-eval eval:copilot-skill` to evaluate the
-repository root.
+The default `input` prompt asks the selected agent to inspect the project's
+source, invoke `spica-architect`, and create or update
+`.spica/<domain>.adm.json` using Spica. The check confirms the skill invocation
+and ADM creation; projections are optional. The same Promptfoo config is used
+for every agent; the runner selects the CLI and interprets its
+tool-use events. Agents run in the selected project directory, and their ADM
+remains there. The Promptfoo report is saved under
+`.spica-eval/<agent>-skill-results.json`. To test a different project, change
+to that project's root before running the command. From the monorepo, for
+example, use
+`pnpm --filter @simway/spica-eval eval:skill -- --agent claude`.
 
-The agent CLIs must be installed and authenticated. Defaults are `claude -p`,
-`agent -p` (Cursor Agent), `codex exec --full-auto`, and `copilot -p` with
+The agent CLIs must be installed and authenticated. Defaults are
+`claude -p --output-format stream-json --verbose
+--dangerously-skip-permissions`, `agent -p --output-format json`,
+`codex exec --json --full-auto`, and `copilot -p` with
 `--allow-all --no-ask-user --output-format json`. Override an executable with
 `SPICA_EVAL_<AGENT>_BIN` or its argument vector with
 `SPICA_EVAL_<AGENT>_ARGS`, where `<AGENT>` is `CLAUDE`, `CURSOR`, `CODEX`, or
 `COPILOT`. Argument overrides must be JSON string arrays; `{{prompt}}` and
 `{{workspace}}` are substituted as individual arguments, without a shell.
 
-Other options:
+AX benchmark options:
 
 - `SPICA_EVAL_SANDBOX`: base directory for per-run transcripts and metadata;
   agents still work directly in the selected project.
 - `SPICA_EVAL_FAIL_UNDER`: per-scenario passing threshold (default `85`).
+
+Shared agent option:
+
 - `SPICA_EVAL_AGENT_TIMEOUT_MS`: agent timeout (default 15 minutes).
 
 ## Safety and CI
@@ -123,6 +132,6 @@ environment and credentials, with the selected project as its working
 directory. This is not an OS-level security sandbox: coding agents may access
 anything permitted to the current account. Use trusted prompts and agent
 CLIs, and use a disposable container or VM for stronger isolation. Unit tests
-use local fixtures and do not invoke an agent or contact an LLM. Both
-evaluation commands make real LLM calls; the Copilot provider and
-skill-trigger check pass `--allow-all` to Copilot CLI.
+use local fixtures and do not invoke an agent or contact an LLM. Evaluation
+commands make real LLM calls; the skill-trigger checks use non-interactive
+permission options appropriate to each CLI.
