@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -65,6 +65,68 @@ function runSkillCheck(agent: string, projectRoot: string, event: object) {
 }
 
 describe("agent skill-trigger check", () => {
+  it("returns a readable error when the selected agent CLI is unavailable", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-missing-agent-test-"));
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [scriptPath, "Use the spica-architect skill"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_SKILL_AGENT: "codex",
+            SPICA_EVAL_CODEX_BIN: "codex-cli-that-does-not-exist",
+          },
+        },
+      );
+
+      expect(result.status).toBe(0);
+      const report = JSON.parse(result.stdout);
+      expect(report.error).toContain(
+        'codex CLI executable "codex-cli-that-does-not-exist" was not found.',
+      );
+      expect(report.error).toContain("ensure it is on PATH");
+      expect(report.error).toContain("set SPICA_EVAL_CODEX_BIN to its full path");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("includes the agent stderr when its command exits unsuccessfully", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-agent-failure-test-"));
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [scriptPath, "Use the spica-architect skill"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_SKILL_AGENT: "codex",
+            SPICA_EVAL_CODEX_BIN: process.execPath,
+            SPICA_EVAL_CODEX_ARGS: JSON.stringify([
+              "-e",
+              "process.stderr.write('profile ollama is not configured'); process.exit(42)",
+            ]),
+          },
+        },
+      );
+
+      expect(result.status).toBe(0);
+      const report = JSON.parse(result.stdout);
+      expect(report.exitCode).toBe(42);
+      expect(report.error).toContain("codex CLI exited with code 42");
+      expect(report.error).toContain("profile ollama is not configured");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
   it.each(Object.entries(traceByAgent))(
     "reports %s skill use and generated project files",
     (agent, event) => {

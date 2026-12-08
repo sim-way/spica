@@ -4,6 +4,6 @@
     "outDir": "./dist",
     "rootDir": "./src"
   },
-  "include": ["src/**/*"],
+  "include": ["src/evaluator.ts", "src/promptfoo-provider.ts"],
   "exclude": ["node_modules", "dist", "test"]
 }

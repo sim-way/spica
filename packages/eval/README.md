@@ -35,6 +35,35 @@ This workspace command runs the package script in `packages/eval`; its output
 is stored under the selected project root's `.spica-eval`. You do not need it
 when running the globally linked CLI from another project.
 
+## Install a local package in WSL
+
+From the Windows checkout, build and pack the standalone eval package:
+
+```powershell
+pnpm --filter @simway/spica-eval build
+Push-Location packages/eval
+pnpm pack
+Pop-Location
+```
+
+In WSL, install the resulting tarball (adjust the `/mnt/...` path if your
+checkout is elsewhere):
+
+```bash
+npm install --prefix "$HOME/.local" --global --omit=optional /mnt/f/workspace/spica/packages/eval/simway-spica-eval-0.1.0.tgz
+cd /path/to/project
+"$HOME/.local/bin/spica-eval" skill --agent claude
+```
+
+The package requires Node.js 20 or newer. The tarball contains the CLI and
+Promptfoo configs; npm installs its runtime dependencies. `--omit=optional`
+skips unrelated optional Promptfoo providers and browser downloads. The WSL
+environment also needs the selected agent CLI and its Spica skill installed.
+Use the installed CLI path above rather than a workspace-linked command. If
+the error references `node_modules/.pnpm` under a Windows-mounted checkout,
+check `type -a spica-eval` and run `"$HOME/.local/bin/spica-eval"` explicitly;
+the workspace's native dependencies were installed for Windows, not WSL.
+
 Agents run with the selected project as their working directory and may change
 project files. The benchmark writes ADM files under `.spica/` and projections
 at their normal project paths; reports and transcripts are saved under
@@ -76,6 +105,9 @@ spica-eval skill --agent codex
 spica-eval skill --agent cursor
 spica-eval skill --agent copilot
 ```
+
+The CLI prints the package build datetime in UTC before running. Rebuild the
+package to refresh this timestamp before packing or installing an updated copy.
 
 Override the prompt without editing the Promptfoo config:
 

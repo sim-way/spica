@@ -15,6 +15,11 @@ tests:
       - type: javascript
         value: |
           const r = JSON.parse(output);
+          if (r.error) return { pass: false, score: 0, reason: r.error };
+          return r.exitCode === 0;
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
           return r.skills.includes('spica-architect');
       - type: javascript
         value: |

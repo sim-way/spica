@@ -6,6 +6,20 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const buildInfoPath = path.join(packageRoot, "dist", "build-info.json");
+let buildDatetime = "unavailable (run pnpm --filter @simway/spica-eval build)";
+if (fs.existsSync(buildInfoPath)) {
+  const buildInfo = JSON.parse(fs.readFileSync(buildInfoPath, "utf8"));
+  if (
+    typeof buildInfo.builtAt !== "string" ||
+    Number.isNaN(Date.parse(buildInfo.builtAt))
+  ) {
+    throw new Error(`Invalid build datetime in ${buildInfoPath}.`);
+  }
+  buildDatetime = new Date(buildInfo.builtAt).toISOString();
+}
+console.log(`Build datetime (UTC): ${buildDatetime}`);
+
 const projectRoot = path.resolve(
   process.env.SPICA_EVAL_PROJECT_ROOT ?? process.env.INIT_CWD ?? process.cwd(),
 );
@@ -109,6 +123,35 @@ const runnerArgs =
         `input=${skillInput}`,
         ...forwardedArgs,
       ];
+if (isSkillCommand) {
+  const commandByAgent = {
+    claude: "claude",
+    codex: "codex",
+    cursor: "agent",
+    copilot: "copilot",
+  };
+  const nameByAgent = {
+    claude: "Claude Code",
+    codex: "Codex",
+    cursor: "Cursor Agent",
+    copilot: "GitHub Copilot",
+  };
+  const prefix = `SPICA_EVAL_${skillAgent.toUpperCase()}`;
+  const agentCommand = process.env[`${prefix}_BIN`] || commandByAgent[skillAgent];
+  const agentName = nameByAgent[skillAgent];
+  const availability = spawnSync(agentCommand, ["--version"], {
+    cwd: projectRoot,
+    env,
+    stdio: "ignore",
+    timeout: 5000,
+  });
+  if (availability.error?.code === "ENOENT") {
+    console.error(
+      `${agentName} CLI "${agentCommand}" was not found. Install ${agentName} CLI and ensure it is on PATH, or set ${prefix}_BIN to its full executable path. The skill check did not start, so no evaluation assertions ran.`,
+    );
+    process.exit(1);
+  }
+}
 const result = spawnSync(process.execPath, runnerArgs, {
   cwd: packageRoot,
   env,

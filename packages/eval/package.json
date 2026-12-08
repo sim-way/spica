@@ -5,13 +5,25 @@
   "bin": {
     "spica-eval": "./bin/spica-eval.mjs"
   },
+  "files": [
+    "bin/",
+    "dist/evaluator.js",
+    "dist/promptfoo-provider.js",
+    "dist/build-info.json",
+    "scripts/",
+    "__benchmarks__/ax-prompts.json",
+    "promptfooconfig.skill.yaml",
+    "promptfooconfig.yaml",
+    "README.md",
+    "LICENSE"
+  ],
   "description": "Promptfoo-powered live evaluation harness for Spica coding-agent workflows",
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/write-build-info.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "pretest": "pnpm --filter @simway/spica build",

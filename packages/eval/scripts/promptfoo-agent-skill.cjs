@@ -201,22 +201,29 @@ function parseEvents(stdout) {
 }
 
 const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
+const command = process.env[`${prefix}_BIN`] || DEFAULTS[agent].command;
 const run = spawnSync(
-  process.env[`${prefix}_BIN`] || DEFAULTS[agent].command,
+  command,
   resolveArgs(),
   { cwd: projectRoot, encoding: 'utf8', timeout: getTimeout(), maxBuffer: 67108864 },
 );
-if (run.error) {
-  throw run.error;
-}
 if (run.stderr) {
   process.stderr.write(run.stderr);
 }
 
 const events = parseEvents(run.stdout || '');
 const outputFiles = files(path.join(projectRoot, '.spica'));
+const stderr = (run.stderr || '').trim();
+const error = run.error
+  ? run.error.code === 'ENOENT'
+    ? `${agent} CLI executable "${command}" was not found. Install the CLI and ensure it is on PATH, or set ${prefix}_BIN to its full path.`
+    : `Unable to start ${agent} CLI "${command}": ${run.error.message}`
+  : run.status !== 0
+    ? `${agent} CLI exited with code ${run.status}${stderr ? `: ${stderr.slice(-2000)}` : '.'}`
+    : undefined;
 console.log(JSON.stringify({
   exitCode: run.status,
+  error,
   agent,
   projectRoot,
   tools: [...new Set(events.flatMap(eventTools))],
@@ -226,6 +233,3 @@ console.log(JSON.stringify({
     outputFiles.map((file) => [file, fs.readFileSync(path.join(projectRoot, file), 'utf8')]),
   ),
 }));
-if (run.status !== 0) {
-  process.exitCode = run.status || 1;
-}
