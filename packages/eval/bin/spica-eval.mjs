@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import spawn from "cross-spawn";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const buildInfoPath = path.join(packageRoot, "dist", "build-info.json");
@@ -139,15 +140,31 @@ if (isSkillCommand) {
   const prefix = `SPICA_EVAL_${skillAgent.toUpperCase()}`;
   const agentCommand = process.env[`${prefix}_BIN`] || commandByAgent[skillAgent];
   const agentName = nameByAgent[skillAgent];
-  const availability = spawnSync(agentCommand, ["--version"], {
+  const availability = spawn.sync(agentCommand, ["--version"], {
     cwd: projectRoot,
     env,
-    stdio: "ignore",
+    encoding: "utf8",
     timeout: 5000,
   });
   if (availability.error?.code === "ENOENT") {
     console.error(
       `${agentName} CLI "${agentCommand}" was not found. Install ${agentName} CLI and ensure it is on PATH, or set ${prefix}_BIN to its full executable path. The skill check did not start, so no evaluation assertions ran.`,
+    );
+    process.exit(1);
+  }
+  if (availability.error || availability.status !== 0) {
+    const reason = availability.error
+      ? availability.error.message
+      : availability.signal
+        ? `terminated by signal ${availability.signal}`
+        : `exited with code ${availability.status}`;
+    const detail = [availability.stderr?.trim(), availability.stdout?.trim()]
+      .filter(Boolean)
+      .join("\n");
+    console.error(
+      `${agentName} CLI "${agentCommand}" failed its --version check: ${reason}.` +
+      `${detail ? `\n${detail}` : ""}\n` +
+      "The skill check did not start, so no evaluation assertions ran.",
     );
     process.exit(1);
   }

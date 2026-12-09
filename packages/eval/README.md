@@ -146,6 +146,8 @@ The agent CLIs must be installed and authenticated. Defaults are
 `SPICA_EVAL_<AGENT>_ARGS`, where `<AGENT>` is `CLAUDE`, `CURSOR`, `CODEX`, or
 `COPILOT`. Argument overrides must be JSON string arrays; `{{prompt}}` and
 `{{workspace}}` are substituted as individual arguments, without a shell.
+Before a skill check, the selected CLI must pass a `--version` check; failures
+are reported before Promptfoo starts. This does not verify authentication.
 
 AX benchmark options:
 

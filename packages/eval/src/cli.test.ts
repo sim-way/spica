@@ -63,4 +63,44 @@ describe("spica-eval skill startup", () => {
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }
   });
+
+  it.each(["stderr", "stdout"])(
+    "reports a failed agent version check with its %s before starting Promptfoo",
+    (outputStream) => {
+      const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-broken-cli-"));
+      const isWindows = process.platform === "win32";
+      const agentPath = path.join(projectRoot, isWindows ? "broken-agent.cmd" : "broken-agent");
+
+      try {
+        fs.writeFileSync(
+          agentPath,
+          isWindows
+            ? `@echo off\r\necho no platform package found${outputStream === "stderr" ? " 1>&2" : ""}\r\nexit /b 1\r\n`
+            : `#!/bin/sh\nprintf 'no platform package found\\n'${outputStream === "stderr" ? " >&2" : ""}\nexit 1\n`,
+          { mode: 0o755 },
+        );
+        const result = spawnSync(
+          process.execPath,
+          [path.join(packageRoot, "bin", "spica-eval.mjs"), "skill", "--agent", "copilot"],
+          {
+            cwd: packageRoot,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              SPICA_EVAL_PROJECT_ROOT: projectRoot,
+              SPICA_EVAL_COPILOT_BIN: agentPath,
+            },
+          },
+        );
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("failed its --version check: exited with code 1");
+        expect(result.stderr).toContain("no platform package found");
+        expect(result.stderr).toContain("The skill check did not start");
+        expect(result.stdout).not.toContain("Cache is disabled.");
+      } finally {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+      }
+    },
+  );
 });
