@@ -65,6 +65,38 @@ function runSkillCheck(agent: string, projectRoot: string, event: object) {
 }
 
 describe("agent skill-trigger check", () => {
+  it("adds non-interactive instructions to custom prompts passed to the agent", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-skill-prompt-test-"));
+
+    try {
+      execFileSync(
+        process.execPath,
+        [scriptPath, "Draw a C4 system context diagram"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_SKILL_AGENT: "claude",
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify([
+              "-e",
+              "require('node:fs').writeFileSync('prompt.txt', process.argv[1])",
+              "{{prompt}}",
+            ]),
+          },
+        },
+      );
+
+      expect(fs.readFileSync(path.join(projectRoot, "prompt.txt"), "utf8")).toBe(
+        "Draw a C4 system context diagram " +
+          "This is a non-interactive request: do not wait for ratification.",
+      );
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
   it("returns a readable error when the selected agent CLI is unavailable", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-missing-agent-test-"));
 

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sync: spawnSync } = require('cross-spawn');
 
-const prompt = process.argv[2];
+const input = process.argv[2];
 const agent = process.env.SPICA_EVAL_SKILL_AGENT;
 const DEFAULTS = {
   claude: {
@@ -37,9 +37,10 @@ const DEFAULTS = {
   },
 };
 
-if (!prompt) {
+if (!input) {
   throw new Error('Promptfoo did not provide a prompt');
 }
+const prompt = `${input} This is a non-interactive request: do not wait for ratification.`;
 if (!Object.hasOwn(DEFAULTS, agent)) {
   throw new Error(
     `SPICA_EVAL_SKILL_AGENT must be one of: ${Object.keys(DEFAULTS).join(', ')}.`,

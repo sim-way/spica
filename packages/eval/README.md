@@ -130,7 +130,9 @@ source, invoke `spica-architect`, and create or update
 `.spica/<domain>.adm.json` using Spica. The check confirms the skill invocation
 and ADM creation; projections are optional. The same Promptfoo config is used
 for every agent; the runner selects the CLI and interprets its
-tool-use events. Agents run in the selected project directory, and their ADM
+tool-use events. All skill-check prompts, including custom inputs, tell the
+agent that execution is non-interactive and not to wait for ratification.
+Agents run in the selected project directory, and their ADM
 remains there. The Promptfoo report is saved under
 `.spica-eval/<agent>-skill-results.json`. To test a different project, change
 to that project's root before running the command. From the monorepo, for
