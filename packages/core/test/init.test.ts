@@ -90,6 +90,9 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     expect(description).toMatch(/C4 system context diagram/i);
     expect(description).toMatch(/architecture diagram/i);
     expect(description).toMatch(/Open ADM/i);
+    expect(description).toMatch(/existing projects/i);
+    expect(description).toMatch(/existing ADM is not required/i);
+    expect(skill).toContain("Apply this skill to existing codebases as well as new projects");
     expect(skill).toContain("In a non-interactive run where the user cannot respond");
     expect(skill).toContain("do not wait for ratification");
     expect(skill).toContain("Never present invented details as confirmed facts");

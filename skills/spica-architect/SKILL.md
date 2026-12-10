@@ -1,6 +1,6 @@
 ---
 name: spica-architect
-description: Use whenever starting or building a new project, application, service, or system from scratch, architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, creating or updating downstream contracts or diagrams (OpenAPI specs, C4 architecture diagrams, AWS Kiro specs, Mermaid domain/state/class diagrams, DDD canvases), or whenever the user asks "how to build/design this?" or needs an Open ADM specification. Use when asked to draw, create, generate, or update a C4 diagram, C4 system context diagram, system context diagram, or architecture diagram; derive it from an Open ADM specification. Also use for OpenAPI contracts, AWS Kiro specs, Mermaid domain, state or class diagrams, DDD canvases, new projects, applications, services or systems, feature architecture, domain models, state machines, business logic, domain invariants, or questions about how to build or design a system.
+description: Use for both existing projects and new systems when asked to draw, create, generate, or update a C4 diagram, C4 system context diagram, system context diagram, or other architecture diagram, OpenAPI contract, AWS Kiro spec, Mermaid domain/state/class diagram, or DDD canvas. For existing projects, inspect the code and documentation as needed and derive the requested artifact from an Open ADM specification; an existing ADM is not required. Also use when architecting features, designing domain models or state machines, untangling complex business logic, validating domain invariants, starting a new project, or answering how to build or design a system.
 ---
 
 # Spica Architect Skill 🌟
@@ -22,6 +22,7 @@ This skill equips AI coding agents (Claude Code, GitHub Copilot, Cursor, OpenCla
 ---
 
 ## When to Use This Skill
+- Apply this skill to existing codebases as well as new projects. A request to draw a system context diagram for the current project is a trigger even when the project already exists or has no ADM yet.
 - The user asks to:
   - "Plan or architect a new feature / complex workflow before writing code"
   - "Design or debug state machines, transitions, or entity lifecycles"
