@@ -161,6 +161,7 @@ function main() {
       "build",
       entrypoint,
       "--compile",
+      `--define=__SPICA_BUILD_TIMESTAMP__=${JSON.stringify(new Date().toISOString())}`,
       `--target=${target.bunTarget}`,
       "--outfile",
       outFile,

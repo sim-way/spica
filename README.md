@@ -82,6 +82,9 @@ Without a global install, run commands as
 `npx -y @simway/spica <command>` instead of `spica <command>`. The examples
 below assume a global install.
 
+For development diagnostics, `spica --build-timestamp` prints the installed
+artifact's build time in UTC (ISO 8601). `spica --version` remains unchanged.
+
 ```bash
 # Initialize tooling for your IDE (replace vscode as needed)
 spica init --ide vscode

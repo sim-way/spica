@@ -22,8 +22,34 @@ describe("Spica CLI (runCli)", () => {
   });
 
   it("prints version on --version and returns 0", () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const code = runCli(["--version"]);
     expect(code).toBe(0);
+    expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/^@simway\/spica v\S+$/));
+    logSpy.mockRestore();
+  });
+
+  it("reports when a source run has no build timestamp", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(runCli(["--build-timestamp"])).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("Build timestamp unavailable"));
+    errorSpy.mockRestore();
+  });
+
+  it("prints the embedded UTC build timestamp", async () => {
+    const timestamp = "2026-12-10T04:46:47.000Z";
+    vi.stubGlobal("__SPICA_BUILD_TIMESTAMP__", timestamp);
+    vi.resetModules();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const { runCli: runBuiltCli } = await import("../src/cli.js");
+      expect(runBuiltCli(["--build-timestamp"])).toBe(0);
+      expect(logSpy).toHaveBeenCalledWith(timestamp);
+    } finally {
+      logSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it("validates a canonical model and returns 0", () => {

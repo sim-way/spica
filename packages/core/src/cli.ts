@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { createInterface } from "node:readline/promises";
+import { BUILD_TIMESTAMP } from "./buildTimestamp.js";
 import type { AstRoot } from "./schema.js";
 import { validateAdm, ADM_DOCS_URL } from "./admValidator.js";
 import {
@@ -75,6 +76,7 @@ Options:
   --aggregate <string>         Set aggregate root name for "new" (default: domain name)
   --json                       Output machine-readable JSON (useful for AI agents & CI)
   --version, -v                Print Spica CLI version
+  --build-timestamp            Print the build timestamp in UTC (development)
   --help, -h                   Show this help message
 
 Examples:
@@ -838,6 +840,15 @@ function runNew(args: string[]): number | Promise<number> {
 export function runCli(args: string[]): number | Promise<number> {
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     printHelp();
+    return 0;
+  }
+
+  if (args.includes("--build-timestamp")) {
+    if (!BUILD_TIMESTAMP) {
+      console.error("Error: Build timestamp unavailable; run a package or binary build first.");
+      return 1;
+    }
+    console.log(BUILD_TIMESTAMP);
     return 0;
   }
 

@@ -50,6 +50,7 @@ jobs:
         run: |
           chmod +x releases/bin/spica-linux-x64
           releases/bin/spica-linux-x64 --version
+          releases/bin/spica-linux-x64 --build-timestamp | grep -Ex '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z'
           releases/bin/spica-linux-x64 --help >/dev/null
           tmpdir="$(mktemp -d)"
           (cd "$tmpdir" && "$OLDPWD/releases/bin/spica-linux-x64" new SmokeTest && "$OLDPWD/releases/bin/spica-linux-x64" validate .spica/SmokeTest.adm.json && "$OLDPWD/releases/bin/spica-linux-x64" skill install --local --agent claude)
