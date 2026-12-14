@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-description: 'Checks agent skill invocation and ADM creation from the target project'
+description: 'Checks skill invocation and isolated Spica outputs for the target project'
 
 prompts:
   - '{{input}}'
@@ -24,4 +24,8 @@ tests:
       - type: javascript
         value: |
           const r = JSON.parse(output);
-          return r.files.some((f) => /^\.spica[\\/][^\\/]+\.adm\.json$/.test(f));
+          return r.files.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+SkillCheck\.adm\.json$/.test(f));
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          return r.projections.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+docs[\\/]+diagrams[\\/]+system-context\.mmd$/.test(f));

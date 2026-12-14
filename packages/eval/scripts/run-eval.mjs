@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createEvalHistoryPath } from "./eval-history.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(
@@ -17,7 +18,7 @@ const env = {
     process.env.SPICA_EVAL_SANDBOX ?? path.join(projectRoot, ".spica-eval", "runs"),
   ),
   SPICA_EVAL_OUTPUT:
-    process.env.SPICA_EVAL_OUTPUT ?? path.join(projectRoot, ".spica-eval", "results.json"),
+    process.env.SPICA_EVAL_OUTPUT ?? createEvalHistoryPath(projectRoot, "eval"),
 };
 const evaluation = spawnSync(
   process.execPath,

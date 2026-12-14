@@ -5,6 +5,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import spawn from "cross-spawn";
+import {
+  createEvalHistoryPath,
+  createEvalRunId,
+  createSkillOutputPath,
+} from "../scripts/eval-history.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const buildInfoPath = path.join(packageRoot, "dist", "build-info.json");
@@ -26,10 +31,9 @@ const projectRoot = path.resolve(
 );
 const [command, ...forwardedArgs] = process.argv.slice(2);
 const defaultSkillInput = `Inspect this existing project's source code to understand its domain and
-architecture. Use the spica-architect skill to create or update the
-canonical Open ADM under .spica/<domain>.adm.json based on that source.
-Validate it with Spica. You may optionally generate useful projections.
-Do not modify application source files.`;
+architecture. Use the spica-architect skill to create or update a canonical
+Open ADM based on that source. Validate it with Spica and generate useful
+projections. Do not modify application source files.`;
 const skillAgents = ["claude", "codex", "cursor", "copilot"];
 
 if (command === "--help" || command === "-h") {
@@ -74,10 +78,9 @@ if (command !== "eval" && !isSkillCommand) {
 }
 
 const selected = command === "eval"
-  ? { output: "results.json" }
+  ? {}
   : {
       config: "promptfooconfig.skill.yaml",
-      output: `${skillAgent}-skill-results.json`,
     };
 
 let skillInput = process.env.SPICA_EVAL_INPUT || defaultSkillInput;
@@ -98,19 +101,44 @@ if (isSkillCommand) {
   }
 }
 
+const runId = createEvalRunId();
 const outputDirectory = path.join(projectRoot, ".spica-eval");
 fs.mkdirSync(outputDirectory, { recursive: true });
+const skillOutputPath = isSkillCommand
+  ? createSkillOutputPath(projectRoot, skillAgent, runId)
+  : undefined;
+const skillOutputRelative = skillOutputPath
+  ? path.relative(projectRoot, skillOutputPath).split(path.sep).join("/")
+  : undefined;
+if (skillOutputRelative) {
+  const skillAdmPath = `${skillOutputRelative}/SkillCheck.adm.json`;
+  skillInput = [
+    skillInput,
+    `For this run, write the ADM to ${skillAdmPath}.`,
+    `Validate it with \`npx --yes @simway/spica validate ${skillAdmPath}\`.`,
+    `Generate Spica projections with \`npx --yes @simway/spica build ${skillAdmPath} --out ${skillOutputRelative}\`.`,
+    `Keep the ADM and all Spica-generated projections inside ${skillOutputRelative}; do not write them under .spica/ or normal project paths.`,
+  ].join("\n\n");
+}
+const reportPath = process.env.SPICA_EVAL_OUTPUT
+  ? path.resolve(projectRoot, process.env.SPICA_EVAL_OUTPUT)
+  : createEvalHistoryPath(
+      projectRoot,
+      isSkillCommand ? `skill-${skillAgent}` : "eval",
+      runId,
+    );
 
 const env = {
   ...process.env,
   SPICA_EVAL_PROJECT_ROOT: projectRoot,
   SPICA_EVAL_INPUT: skillInput,
   ...(isSkillCommand ? { SPICA_EVAL_SKILL_AGENT: skillAgent } : {}),
+  ...(skillOutputRelative ? { SPICA_EVAL_SKILL_OUTPUT: skillOutputRelative } : {}),
   SPICA_EVAL_SANDBOX:
     process.env.SPICA_EVAL_SANDBOX
       ? path.resolve(projectRoot, process.env.SPICA_EVAL_SANDBOX)
       : path.join(outputDirectory, "runs"),
-  SPICA_EVAL_OUTPUT: path.join(outputDirectory, selected.output),
+  SPICA_EVAL_OUTPUT: reportPath,
 };
 const runnerArgs =
   command === "eval"
@@ -118,7 +146,7 @@ const runnerArgs =
     : [
         path.join(packageRoot, "scripts", "run-promptfoo.mjs"),
         selected.config,
-        path.join(outputDirectory, selected.output),
+        reportPath,
         "--",
         "--var",
         `input=${skillInput}`,

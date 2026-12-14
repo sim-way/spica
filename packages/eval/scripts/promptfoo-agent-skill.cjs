@@ -56,7 +56,7 @@ function files(directory, base = projectRoot) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) return files(file, base);
-    return entry.isFile() && file.endsWith('.adm.json') ? [path.relative(base, file)] : [];
+    return entry.isFile() ? [path.relative(base, file)] : [];
   });
 }
 
@@ -213,7 +213,13 @@ if (run.stderr) {
 }
 
 const events = parseEvents(run.stdout || '');
-const outputFiles = files(path.join(projectRoot, '.spica'));
+const skillOutputPath = path.resolve(
+  projectRoot,
+  process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
+);
+const generatedFiles = files(skillOutputPath);
+const outputFiles = generatedFiles.filter((file) => file.endsWith('.adm.json'));
+const projectionFiles = generatedFiles.filter((file) => !file.endsWith('.adm.json'));
 const stderr = (run.stderr || '').trim();
 const error = run.error
   ? run.error.code === 'ENOENT'
@@ -230,6 +236,7 @@ console.log(JSON.stringify({
   tools: [...new Set(events.flatMap(eventTools))],
   skills: [...new Set(events.flatMap(eventSkills))],
   files: outputFiles,
+  projections: projectionFiles,
   contents: Object.fromEntries(
     outputFiles.map((file) => [file, fs.readFileSync(path.join(projectRoot, file), 'utf8')]),
   ),

@@ -31,9 +31,11 @@ evaluates Spica's own repository):
 pnpm --filter @simway/spica-eval eval
 ```
 
-This workspace command runs the package script in `packages/eval`; its output
-is stored under the selected project root's `.spica-eval`. You do not need it
-when running the globally linked CLI from another project.
+This workspace command runs the package script in `packages/eval`; its reports
+and run artifacts are stored under the selected project root's `.spica-eval`.
+Timestamped reports are retained in `.spica-eval/history/` rather than
+overwritten by later runs. You do not need it when running the globally linked
+CLI from another project.
 
 ## Install a local package in WSL
 
@@ -120,24 +122,25 @@ Or set `SPICA_EVAL_INPUT` for a multiline prompt:
 ```powershell
 $env:SPICA_EVAL_INPUT = @'
 Inspect this project's source code and model its business domain.
-Use spica-architect, save the ADM under .spica/, and validate it with Spica.
+Use spica-architect, validate the ADM, and generate its Spica projections.
 '@
 spica-eval skill --agent claude
 ```
 
 The default `input` prompt asks the selected agent to inspect the project's
-source, invoke `spica-architect`, and create or update
-`.spica/<domain>.adm.json` using Spica. The check confirms the skill invocation
-and ADM creation; projections are optional. The same Promptfoo config is used
-for every agent; the runner selects the CLI and interprets its
-tool-use events. All skill-check prompts, including custom inputs, tell the
-agent that execution is non-interactive and not to wait for ratification.
-Agents run in the selected project directory, and their ADM
-remains there. The Promptfoo report is saved under
-`.spica-eval/<agent>-skill-results.json`. To test a different project, change
-to that project's root before running the command. From the monorepo, for
-example, use
-`pnpm --filter @simway/spica-eval eval:skill -- --agent claude`.
+source, invoke `spica-architect`, and create or update a canonical ADM using
+Spica. Each run appends instructions to put the ADM under its unique
+`.spica-eval/skill-runs/<agent>-<run-id>/` directory, validate it, and generate
+projections there with `spica build --out`. The check confirms the skill
+invocation, ADM, and C4 context projection. The same Promptfoo config is used
+for every agent; the runner selects the CLI and interprets its tool-use events.
+All skill-check prompts, including custom inputs, tell the agent that
+execution is non-interactive and not to wait for ratification. Agents still
+run in the selected project so they can inspect its source; only Spica output
+is directed to `.spica-eval/`. Reports are retained under
+`.spica-eval/history/skill-<agent>-<run-id>.json`. To test a different project,
+change to that project's root before running the command. From the monorepo,
+for example, use `pnpm --filter @simway/spica-eval eval:skill -- --agent claude`.
 
 The agent CLIs must be installed and authenticated. Defaults are
 `claude -p --output-format stream-json --verbose
@@ -163,11 +166,11 @@ Shared agent option:
 
 ## Safety and CI
 
-The AX provider launches the configured local executable with the current
-environment and credentials, with the selected project as its working
-directory. This is not an OS-level security sandbox: coding agents may access
-anything permitted to the current account. Use trusted prompts and agent
-CLIs, and use a disposable container or VM for stronger isolation. Unit tests
-use local fixtures and do not invoke an agent or contact an LLM. Evaluation
-commands make real LLM calls; the skill-trigger checks use non-interactive
-permission options appropriate to each CLI.
+The evaluation providers launch the configured local executable with the
+current environment and credentials, with the selected project as its working
+directory. Directing Spica output to `.spica-eval/` does not sandbox agents:
+they may access anything permitted to the current account. Use trusted prompts
+and agent CLIs, and use a disposable container or VM for stronger isolation.
+Unit tests use local fixtures and do not invoke an agent or contact an LLM.
+Evaluation commands make real LLM calls; the skill-trigger checks use
+non-interactive permission options appropriate to each CLI.

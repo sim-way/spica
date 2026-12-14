@@ -24,6 +24,73 @@ describe("spica-eval build metadata", () => {
 });
 
 describe("spica-eval skill startup", () => {
+  it.each(["claude", "codex", "cursor", "copilot"])(
+    "keeps %s Spica outputs under the local eval directory",
+    (agent) => {
+      const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), `spica-eval-${agent}-skill-`));
+      const markerPath = path.join(projectRoot, "agent-run.json");
+      const sourcePath = path.join(projectRoot, "src", "domain.ts");
+      const agentPrefix = `SPICA_EVAL_${agent.toUpperCase()}`;
+      const fakeAgent = [
+        "const fs = require('node:fs');",
+        "const path = require('node:path');",
+        "const root = process.cwd();",
+        "const output = process.env.SPICA_EVAL_SKILL_OUTPUT;",
+        "const outputRoot = path.resolve(root, output);",
+        "fs.writeFileSync(process.env.SPICA_EVAL_TEST_MARKER, JSON.stringify({ root, output, agent: process.env.SPICA_EVAL_SKILL_AGENT, sourceExists: fs.existsSync(path.join(root, 'src', 'domain.ts')) }));",
+        "fs.mkdirSync(path.join(outputRoot, 'docs', 'diagrams'), { recursive: true });",
+        "fs.writeFileSync(path.join(outputRoot, 'SkillCheck.adm.json'), '{}');",
+        "fs.writeFileSync(path.join(outputRoot, 'docs', 'diagrams', 'system-context.mmd'), 'flowchart TD');",
+        "process.stdout.write(JSON.stringify({ type: 'tool.execution_start', data: { toolName: 'skill', arguments: { skill: 'spica-architect' } } }) + '\\n');",
+      ].join("\n");
+
+      fs.mkdirSync(path.dirname(sourcePath), { recursive: true });
+      fs.writeFileSync(sourcePath, "export const domain = 'example';");
+      try {
+        const result = spawnSync(
+          process.execPath,
+          [path.join(packageRoot, "bin", "spica-eval.mjs"), "skill", "--agent", agent],
+          {
+            cwd: projectRoot,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              SPICA_EVAL_PROJECT_ROOT: projectRoot,
+              SPICA_EVAL_TEST_MARKER: markerPath,
+              [`${agentPrefix}_BIN`]: process.execPath,
+              [`${agentPrefix}_ARGS`]: JSON.stringify(["-e", fakeAgent]),
+            },
+            timeout: 120_000,
+          },
+        );
+
+        expect(result.error).toBeUndefined();
+        expect(result.status, result.stderr).toBe(0);
+
+        const agentRun = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        expect(agentRun.root).toBe(projectRoot);
+        expect(agentRun.agent).toBe(agent);
+        expect(agentRun.sourceExists).toBe(true);
+        expect(agentRun.output).toMatch(
+          new RegExp(`^\\.spica-eval[\\\\/]+skill-runs[\\\\/]+${agent}-`),
+        );
+        expect(fs.existsSync(path.join(projectRoot, ".spica"))).toBe(false);
+
+        const generatedOutput = path.join(projectRoot, agentRun.output);
+        expect(fs.existsSync(path.join(generatedOutput, "SkillCheck.adm.json"))).toBe(true);
+        expect(fs.existsSync(path.join(generatedOutput, "docs", "diagrams", "system-context.mmd"))).toBe(true);
+
+        const historyDirectory = path.join(projectRoot, ".spica-eval", "history");
+        const reports = fs.readdirSync(historyDirectory).filter((entry) => entry.endsWith(".json"));
+        expect(reports).toHaveLength(1);
+        expect(reports[0]).toContain(`skill-${agent}-`);
+      } finally {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   it("reports a missing agent CLI before starting Promptfoo", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-missing-cli-"));
 
