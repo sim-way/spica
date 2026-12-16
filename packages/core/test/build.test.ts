@@ -101,6 +101,24 @@ describe("Spica CLI (spica build)", () => {
     }
   });
 
+  it("discovers and builds in SPICA_OUTPUT_DIR, with --out taking precedence", () => {
+    const configuredDir = path.join(TMP_DIR, "configured");
+    const overrideDir = path.join(TMP_DIR, "override");
+    fs.mkdirSync(configuredDir, { recursive: true });
+    fs.copyFileSync(FIXTURE_PATH, path.join(configuredDir, "library.adm.json"));
+    vi.stubEnv("SPICA_OUTPUT_DIR", configuredDir);
+    try {
+      expect(runCli(["build"])).toBe(0);
+      expect(fs.existsSync(path.join(configuredDir, "docs", "diagrams", "system-context.mmd"))).toBe(true);
+      expect(runCli(["build", "--out", overrideDir])).toBe(0);
+      expect(fs.existsSync(path.join(overrideDir, "openapi.json"))).toBe(true);
+      fs.copyFileSync(FIXTURE_PATH, path.join(configuredDir, "other.adm.json"));
+      expect(runCli(["build"])).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("falls back to ./*.adm.json when .spica/ is absent", () => {
     const dir = path.join(TMP_DIR, "auto-root");
     fs.mkdirSync(dir, { recursive: true });

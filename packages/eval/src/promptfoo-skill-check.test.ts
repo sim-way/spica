@@ -65,6 +65,86 @@ function runSkillCheck(agent: string, projectRoot: string, event: object) {
 }
 
 describe("agent skill-trigger check", () => {
+  it("reports only created or modified artifacts for pure inputs", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-pure-artifacts-"));
+    try {
+      fs.mkdirSync(path.join(projectRoot, ".spica"), { recursive: true });
+      fs.writeFileSync(path.join(projectRoot, ".spica", "old.adm.json"), "old");
+      fs.writeFileSync(path.join(projectRoot, ".spica", "changed.adm.json"), "old");
+      fs.mkdirSync(path.join(projectRoot, ".spica-eval"), { recursive: true });
+      const result = execFileSync(process.execPath, [scriptPath, "ignored"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          SPICA_EVAL_PROJECT_ROOT: projectRoot,
+          SPICA_EVAL_PURE_INPUT: "1",
+          SPICA_EVAL_INPUT: "Draw a C4 system context diagram",
+          SPICA_EVAL_SKILL_AGENT: "claude",
+          SPICA_EVAL_CLAUDE_BIN: process.execPath,
+          SPICA_EVAL_CLAUDE_ARGS: JSON.stringify([
+            "-e",
+            [
+              "const fs = require('node:fs');",
+              "fs.writeFileSync('.spica/changed.adm.json', 'new');",
+              "fs.writeFileSync('.spica-eval/ignored.adm.json', '{}');",
+              "fs.writeFileSync('system-context.mmd', 'flowchart TD');",
+            ].join("\n"),
+          ]),
+        },
+      });
+      const report = JSON.parse(result);
+      expect(report.files).toEqual([path.join(".spica", "changed.adm.json")]);
+      expect(report.projections).toEqual(["system-context.mmd"]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it.each([true, false])(
+    "reports misplaced ADMs for pure input %s without flagging unchanged files",
+    (pureInput) => {
+      const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-misplaced-adm-"));
+      try {
+        fs.mkdirSync(path.join(projectRoot, ".spica"), { recursive: true });
+        fs.writeFileSync(path.join(projectRoot, ".spica", "existing.adm.json"), "old");
+        fs.writeFileSync(path.join(projectRoot, ".spica", "unchanged.adm.json"), "old");
+        const output = execFileSync(process.execPath, [scriptPath, "prompt"], {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_SKILL_OUTPUT: path.join(".spica-eval", "skill-runs", "run"),
+            SPICA_EVAL_PURE_INPUT: pureInput ? "1" : "0",
+            SPICA_EVAL_INPUT: "prompt",
+            SPICA_EVAL_SKILL_AGENT: "copilot",
+            SPICA_EVAL_COPILOT_BIN: process.execPath,
+            SPICA_EVAL_COPILOT_ARGS: JSON.stringify([
+              "-e",
+              [
+                "const fs = require('node:fs');",
+                "fs.writeFileSync('.spica/existing.adm.json', 'changed');",
+                "fs.writeFileSync('.spica/new.adm.json', '{}');",
+                "fs.mkdirSync('.spica-eval/other', { recursive: true });",
+                "fs.writeFileSync('.spica-eval/other/stray.adm.json', '{}');",
+                "fs.mkdirSync('.spica-eval/skill-runs/run', { recursive: true });",
+                "fs.writeFileSync('.spica-eval/skill-runs/run/allowed.adm.json', '{}');",
+              ].join("\n"),
+            ]),
+          },
+        });
+        const report = JSON.parse(output);
+        expect(report.error).toContain(path.join(".spica", "existing.adm.json"));
+        expect(report.error).toContain(path.join(".spica", "new.adm.json"));
+        expect(report.error).toContain(path.join(".spica-eval", "other", "stray.adm.json"));
+        expect(report.error).not.toContain("unchanged.adm.json");
+        expect(report.error).not.toContain("allowed.adm.json");
+        expect(report.error).toContain("not moved or reverted");
+      } finally {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("adds non-interactive instructions to custom prompts passed to the agent", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-skill-prompt-test-"));
 

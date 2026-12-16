@@ -24,6 +24,128 @@ describe("spica-eval build metadata", () => {
 });
 
 describe("spica-eval skill startup", () => {
+  it("routes Spica CLI outputs to a per-run directory without changing the prompt", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-output-"));
+    const prompt = "Draw a C4 system context diagram";
+    const coreCli = path.resolve(packageRoot, "../core/dist/cli.js");
+    const fakeAgent = [
+      "const fs = require('node:fs');",
+      "const cp = require('node:child_process');",
+      "fs.writeFileSync('prompt.txt', process.argv[1]);",
+      "fs.writeFileSync('output-path.txt', process.env.SPICA_OUTPUT_DIR);",
+      "cp.execFileSync(process.execPath, [process.env.SPICA_TEST_CLI, 'new', 'Example']);",
+      "cp.execFileSync(process.execPath, [process.env.SPICA_TEST_CLI, 'build']);",
+      "console.log(JSON.stringify({ type: 'tool_call', toolName: 'skill', arguments: { skill: 'spica-architect' } }));",
+    ].join("\n");
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "skill", "--agent", "claude", "--input", prompt],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", fakeAgent, "{{prompt}}"]),
+            SPICA_TEST_CLI: coreCli,
+          },
+          timeout: 120_000,
+        },
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr || result.stdout).toBe(0);
+      expect(fs.readFileSync(path.join(projectRoot, "prompt.txt"), "utf8")).toBe(prompt);
+      const output = fs.readFileSync(path.join(projectRoot, "output-path.txt"), "utf8");
+      expect(output.startsWith(path.join(projectRoot, ".spica-eval", "skill-runs") + path.sep)).toBe(true);
+      expect(fs.existsSync(path.join(output, "Example.adm.json"))).toBe(true);
+      expect(fs.existsSync(path.join(output, "docs", "diagrams", "system-context.mmd"))).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, ".spica"))).toBe(false);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it.each(["claude", "codex", "cursor", "copilot"])(
+    "passes the exact --input prompt to %s and checks run artifacts",
+    (agent) => {
+      const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), `spica-eval-${agent}-input-`));
+      const prompt = "Draw a C4 \"system context\" diagram with {{workspace}} and $&\nSecond line";
+      const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
+      const fakeAgent = [
+        "const fs = require('node:fs');",
+        "const path = require('node:path');",
+        "fs.writeFileSync('prompt.txt', process.argv[1]);",
+        "const output = process.env.SPICA_OUTPUT_DIR;",
+        "fs.mkdirSync(path.join(output, 'docs', 'diagrams'), { recursive: true });",
+        "fs.writeFileSync(path.join(output, 'Example.adm.json'), '{}');",
+        "fs.writeFileSync(path.join(output, 'docs', 'diagrams', 'system-context.mmd'), 'flowchart TD');",
+        "console.log(JSON.stringify({ type: 'tool_call', toolName: 'skill', arguments: { skill: 'spica-architect' } }));",
+      ].join("\n");
+      try {
+        const result = spawnSync(
+          process.execPath,
+          [path.join(packageRoot, "bin", "spica-eval.mjs"), "skill", "--agent", agent, "--input", prompt],
+          {
+            cwd: projectRoot,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              SPICA_EVAL_PROJECT_ROOT: projectRoot,
+              [`${prefix}_BIN`]: process.execPath,
+              [`${prefix}_ARGS`]: JSON.stringify(["-e", fakeAgent, "{{prompt}}"]),
+            },
+            timeout: 120_000,
+          },
+        );
+        expect(result.error).toBeUndefined();
+        expect(result.status, result.stderr || result.stdout).toBe(0);
+        expect(fs.readFileSync(path.join(projectRoot, "prompt.txt"), "utf8")).toBe(prompt);
+      } finally {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
+  it("fails a pure-input evaluation when the agent writes an ADM outside the run directory", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-misplaced-"));
+    const fakeAgent = [
+      "const fs = require('node:fs');",
+      "fs.mkdirSync('.spica', { recursive: true });",
+      "fs.writeFileSync('.spica/stray.adm.json', '{}');",
+      "fs.mkdirSync('docs/diagrams', { recursive: true });",
+      "fs.writeFileSync('docs/diagrams/system-context.mmd', 'flowchart TD');",
+      "console.log(JSON.stringify({ type: 'tool_call', toolName: 'skill', arguments: { skill: 'spica-architect' } }));",
+    ].join("\n");
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "skill", "--agent", "copilot", "--input", "Draw a C4 system context diagram"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_COPILOT_BIN: process.execPath,
+            SPICA_EVAL_COPILOT_ARGS: JSON.stringify(["-e", fakeAgent]),
+          },
+          timeout: 120_000,
+        },
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr + result.stdout).toBe(100);
+      const historyDir = path.join(projectRoot, ".spica-eval", "history");
+      const reportPath = path.join(historyDir, fs.readdirSync(historyDir)[0]);
+      expect(fs.readFileSync(reportPath, "utf8")).toContain("stray.adm.json");
+      expect(fs.existsSync(path.join(projectRoot, ".spica", "stray.adm.json"))).toBe(true);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it.each(["claude", "codex", "cursor", "copilot"])(
     "keeps %s Spica outputs under the local eval directory",
     (agent) => {

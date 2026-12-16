@@ -102,6 +102,11 @@ spica project-domain-map .spica/Billing.adm.json -o map.mmd
 spica project-openapi .spica/Billing.adm.json -o openapi.json
 ```
 
+Set `SPICA_OUTPUT_DIR` to change the default output directory for `spica new`
+and `spica build`. Build also searches that directory for an ADM before its
+usual locations. An explicit `--out` takes precedence; other commands and
+files written directly by agents are unaffected.
+
 ---
 
 ### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities (for developers)

@@ -65,6 +65,29 @@ describe("spica new (scaffold)", () => {
     expect(fs.existsSync(path.join(targetDir, "Billing.adm.json"))).toBe(true);
   });
 
+  it("uses SPICA_OUTPUT_DIR as a directory and lets --out override it", () => {
+    const configuredDir = path.join(TMP_DIR, "configured.json");
+    const explicitFile = path.join(TMP_DIR, "explicit.adm.json");
+    vi.stubEnv("SPICA_OUTPUT_DIR", configuredDir);
+    try {
+      expect(runCli(["new", "billing"])).toBe(0);
+      expect(fs.existsSync(path.join(configuredDir, "Billing.adm.json"))).toBe(true);
+      expect(runCli(["new", "orders", "--out", explicitFile])).toBe(0);
+      expect(fs.existsSync(explicitFile)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("rejects an empty SPICA_OUTPUT_DIR", () => {
+    vi.stubEnv("SPICA_OUTPUT_DIR", " ");
+    try {
+      expect(() => runCli(["new", "billing"])).toThrow("SPICA_OUTPUT_DIR must be a non-empty directory path.");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("writes to an explicit file path when --out ends in .json", () => {
     const targetFile = path.join(TMP_DIR, "custom-name.adm.json");
     const code = runCli(["new", "billing", "--out", targetFile]);

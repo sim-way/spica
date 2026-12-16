@@ -14,10 +14,19 @@ This skill equips AI coding agents (Claude Code, GitHub Copilot, Cursor, OpenCla
 
 - **You are NOT a passive code reviewer or conversational advisor.** When this skill is active, your primary role is **Lead Domain Architect**.
 - **The "Missing ADM" Rule (Take Ownership to Author):**
-  - If there is NO `.spica/*.adm.json` file in the workspace or context, **YOUR MANDATE IS TO CREATE ONE**.
+  - If there is no relevant ADM in the workspace or context, **YOUR MANDATE IS TO CREATE ONE** at the resolved ADM path.
   - Do NOT deflect into reviewing raw code snippets in chat prose, and do NOT assume "there's no ADM so I'll just give casual comments".
-  - If the user asks *"Is anything wrong?"*, *"How does this look?"*, or pastes schema/requirements text, immediately synthesize the underlying business domain into a concrete Open ADM model (`.spica/<domain>.adm.json`), write it to disk, and run `spica validate` to provide mathematical, compiler-backed answers.
-- **Artifact First, Prose Second:** Spec-Driven Development (SDD) means business truth lives in the machine-verifiable specification, not conversational memory. A session without authoring or validating `.spica/<domain>.adm.json` is an incomplete execution of this skill.
+  - If the user asks *"Is anything wrong?"*, *"How does this look?"*, or pastes schema/requirements text, immediately synthesize the underlying business domain into a concrete Open ADM model, write it to the resolved ADM path, and run `spica validate` to provide mathematical, compiler-backed answers.
+- **Artifact First, Prose Second:** Spec-Driven Development (SDD) means business truth lives in the machine-verifiable specification, not conversational memory. A session without authoring or validating an ADM is an incomplete execution of this skill.
+
+### Resolve Artifact Locations
+
+- Honor an explicit user-requested path for the corresponding ADM or projection first.
+- Before writing, inspect the process environment for `SPICA_OUTPUT_DIR`; do not assume it is unset. For example, run `node -e "console.log(JSON.stringify({ SPICA_OUTPUT_DIR: process.env.SPICA_OUTPUT_DIR ?? null }))"`.
+- Otherwise, if `SPICA_OUTPUT_DIR` is set, use that directory for the ADM and generated projections. Resolve relative paths against the project working directory. An empty value is an error; report it rather than silently using a default.
+- Otherwise, for a new model, use `spica new "<domain>" --json` and take the ADM path from its `path` field. For an existing model, use its existing path. Use the project working directory for projections.
+- Resolve an ADM file path and a projection output directory before writing. Search for relevant existing ADMs in the requested location and workspace; if an output override points elsewhere, use an existing model as input but write its updated copy to the resolved ADM path, without modifying the original.
+- The environment variable is not a filesystem redirect. Write directly to the resolved paths and pass explicit paths to Spica commands; `--out` overrides `SPICA_OUTPUT_DIR`, and targeted projectors may not honor it. This also works with CLI versions that do not support the variable.
 
 ---
 
@@ -49,15 +58,15 @@ sequenceDiagram
     actor User
     participant Agent as AI Coding Agent
     participant Spica as "@simway/spica CLI"
-    participant Disk as ".spica/<domain>.adm.json"
+    participant Disk as "Resolved ADM path"
 
     User->>Agent: "Create an OpenAPI spec / C4 diagram / Kiro spec / Mermaid graph"
-    alt .spica/<domain>.adm.json already exists
+    alt Relevant ADM already exists
         Agent->>Disk: Read existing Open ADM
         Agent->>Agent: Apply requested evolution to ADM model
         Agent->>Spica: spica validate <candidate> (<50ms)
         Spica-->>Agent: Valid (exit 0)
-        Agent->>Disk: Update .spica/<domain>.adm.json
+        Agent->>Disk: Write updated ADM to resolved path
         Agent->>Spica: spica build (or spica project-<lens>)
         Spica-->>User: Updated downstream lens (zero drift)
     else No ADM exists yet (Genesis)
@@ -71,7 +80,7 @@ sequenceDiagram
         else Non-interactive request
             Agent->>Agent: Record provisional assumptions; do not claim ratification
         end
-        Agent->>Disk: Persist .spica/<domain>.adm.json
+        Agent->>Disk: Persist ADM at resolved path
         Agent->>Spica: spica build (or spica project-<lens>)
         Spica-->>User: Requested lens delivered + immutable ADM anchor
     end
@@ -81,8 +90,8 @@ sequenceDiagram
 
 1. **The Inverted Ingestion Axiom (No Orphan Lenses):**
    - You MUST NOT draft an OpenAPI file, C4 diagram, Kiro spec, or Mermaid domain/state diagram in isolation.
-   - If `.spica/<domain>.adm.json` does not exist, immediately synthesize a candidate Open ADM model in-memory from the user's prompt.
-   - If `.spica/<domain>.adm.json` already exists, evolve the ADM model first rather than hand-editing downstream projected artifacts.
+   - If no relevant ADM exists, immediately synthesize a candidate Open ADM model in-memory from the user's prompt.
+   - If a relevant ADM already exists, evolve the ADM model first rather than hand-editing downstream projected artifacts.
 2. **Fast Pre-Flight Invariant Linting (<50ms):**
    - Validate the candidate ADM via `spica validate` (or `npx -y @simway/spica validate`) against a temporary candidate file before surfacing it to the user.
    - Resolve any compiler invariant errors (`E_...`)—such as dangling states, missing `$id`, or ungrounded `requiredState`/`targetState` transitions—before asking for ratification.
@@ -93,17 +102,17 @@ sequenceDiagram
      > *"Ratify candidate domain model & project requested lens?"*
    - In a non-interactive run where the user cannot respond, do not wait for ratification. Use clearly labeled provisional assumptions or placeholders for missing system details, validate and project the draft, and report that it needs user review. Never present invented details as confirmed facts.
 4. **Deterministic Projection & Permanent Anchor:**
-   - Upon confirmation (and incorporating any clarifications), or as a provisional draft in a non-interactive run, write the canonical `.spica/<domain>.adm.json` to disk and remove any temporary candidate scratch file.
+   - Upon confirmation (and incorporating any clarifications), or as a provisional draft in a non-interactive run, write the ADM to the resolved path and remove any temporary candidate scratch file.
    - Run the deterministic projection command so the user immediately receives their requested artifact:
-     - **All lenses atomically (recommended):** `spica build .spica/<domain>.adm.json` (or `npx -y @simway/spica build .spica/<domain>.adm.json`)
+     - **All lenses atomically (recommended):** `spica build "<adm-file>" --out "<projection-dir>"` (or `npx -y @simway/spica build "<adm-file>" --out "<projection-dir>"`)
      - **Targeted lens:**
-       - OpenAPI 3.0.3: `spica project-openapi .spica/<domain>.adm.json -o openapi.json`
-       - C4 Level 1 context: `spica project-c4 .spica/<domain>.adm.json -o docs/diagrams/system-context.mmd`
-       - Mermaid domain map: `spica project-domain-map .spica/<domain>.adm.json -o docs/diagrams/domain-map.mmd`
-       - AWS Kiro specs: `spica project-kiro .spica/<domain>.adm.json -o .kiro/specs/<domain>`
-   - Deliver the projected lens immediately while `.spica/<domain>.adm.json` remains as the single, mathematically verified source of truth preventing drift across all other lenses.
+       - OpenAPI 3.0.3: `spica project-openapi "<adm-file>" -o "<projection-dir>/openapi.json"`
+       - C4 Level 1 context: `spica project-c4 "<adm-file>" -o "<projection-dir>/docs/diagrams/system-context.mmd"`
+       - Mermaid domain map: `spica project-domain-map "<adm-file>" -o "<projection-dir>/docs/diagrams/domain-map.mmd"`
+       - AWS Kiro specs: `spica project-kiro "<adm-file>" -o "<projection-dir>/.kiro/specs/<domain>"`
+   - Replace placeholders with the resolved paths. Deliver the projected lens immediately while the ADM remains the mathematically verified source of truth preventing drift across all other lenses.
 5. **Evolution Rule (Zero-Drift Updates):**
-   - For subsequent requests to add endpoints, states, actors, or diagram nodes, always update `.spica/<domain>.adm.json`, re-run `spica validate`, and re-project with `spica build` (or the targeted `spica project-*` command). Never edit projected outputs manually.
+   - For subsequent requests to add endpoints, states, actors, or diagram nodes, update the resolved ADM, re-run `spica validate`, and re-project with `spica build` (or the targeted `spica project-*` command). Never edit projected outputs manually.
 
 ---
 
@@ -134,7 +143,7 @@ Agents operate on two complementary execution paths:
 - **Terminal / CLI Mode (Preferred — Node/Bun/pnpm available):**
   Execute `spica validate` (or `npx -y @simway/spica validate`) and projector commands directly in the terminal for sub-second, deterministic invariant enforcement.
 - **Browser Studio Mode (Fallback — No Node / Non-JS / Chat-Only):**
-  If running in an environment without Node/terminal access (e.g. Python, Go, Rust minimal container, or web chat), author `.spica/<domain>.adm.json` referencing the schema and generate the 1-click preview link:
+  If running in an environment without Node/terminal access (e.g. Python, Go, Rust minimal container, or web chat), author the ADM at the resolved path referencing the schema and generate the 1-click preview link:
   `https://spica.simway.io/#spec=<base64>`
   The browser runs `@simway/spica` client-side, validating invariants and projecting all 5 lenses with **zero Node.js dependencies on the host**.
 
@@ -171,11 +180,11 @@ If the user's intent is incomplete or ambiguous, elicit domain clarity in focuse
 
 > **Instant Scaffold:** Skip the blank canvas — generate a schema-compliant starting model with:
 > ```bash
-> spica new <domain>              # or: npx -y @simway/spica new <domain>
+> spica new "<domain>" --out "<adm-file>"
 > ```
-> This emits `.spica/<Domain>.adm.json` with the canonical `$schema`, `specVersion`, timestamps, and one non-anemic aggregate that passes `spica validate` out of the box. Use `--out <path>`, `--force`, `--title`, `--actor`, and `--aggregate` for non-interactive control (agents/CI) and `--json` for machine-readable output.
+> Replace the placeholders with the domain name and resolved ADM file path. This emits an ADM with the canonical `$schema`, `specVersion`, timestamps, and one non-anemic aggregate that passes `spica validate` out of the box. Use `--force`, `--title`, `--actor`, and `--aggregate` for non-interactive control (agents/CI) and `--json` for machine-readable output.
 
-Immediately save the domain model as a valid Open ADM JSON file in the project under `.spica/<domain>.adm.json` (the canonical machine-IR location; only use `specs/<domain>.adm.json` for human-reviewed workspaces), referencing the canonical JSON schema and root envelope. Structure the document using the domain concepts elicited from the user (replace placeholders with the domain's ubiquitous language):
+Immediately save the domain model as a valid Open ADM JSON file at the resolved ADM path, referencing the canonical JSON schema and root envelope. Structure the document using the domain concepts elicited from the user (replace placeholders with the domain's ubiquitous language):
 
 ```json
 {
@@ -248,10 +257,11 @@ Immediately save the domain model as a valid Open ADM JSON file in the project u
 #### Option A: Terminal / CLI Mode (Preferred when terminal tool exists)
 Run the validator (prefers locally or globally installed `spica`, falls back to `npx`):
 ```bash
-spica validate .spica/<domain>.adm.json
+spica validate "<adm-file>"
 # or zero-install:
-npx -y @simway/spica validate .spica/<domain>.adm.json
+npx -y @simway/spica validate "<adm-file>"
 ```
+Replace `<adm-file>` with the resolved ADM path.
 *(Also supports `bunx --bun @simway/spica validate` or `pnpm dlx @simway/spica validate`).*
 - If the CLI reports errors (`E_...`), resolve the exact invariant violation reported by the compiler and re-validate until green.
 - To inspect spec rules offline: run `spica spec` or `spica explain <topic>` (e.g. `spica explain aggregates`).
@@ -266,16 +276,16 @@ If operating in an environment without Node/terminal tools (e.g., Python/Go dev 
 ### Step 4: Multi-Lens Projection
 
 #### Primary Post-Edit Loop: `spica build` (Atomic)
-In an Agent-First (AX) workflow, **always run `spica build`** after editing `.spica/<domain>.adm.json`. It validates invariants and projects **all lenses atomically** in a single deterministic pass — eliminating the spec drift caused by running the 4 projection commands separately.
+In an Agent-First (AX) workflow, **always run `spica build`** after editing the resolved ADM. It validates invariants and projects **all lenses atomically** in a single deterministic pass — eliminating the spec drift caused by running the 4 projection commands separately.
 
 ```bash
-spica build                  # auto-discovers .spica/*.adm.json (falls back to ./*.adm.json)
-# or explicit:
-npx -y @simway/spica build .spica/<domain>.adm.json -o <out-dir>
+spica build "<adm-file>" --out "<projection-dir>"
+# or zero-install:
+npx -y @simway/spica build "<adm-file>" --out "<projection-dir>"
 ```
 
 - **Gate 1 (Validate):** Runs `validateAdm` first. On any invariant failure, it prints diagnostics and exits `1` immediately — no artifacts are emitted.
-- **Gate 2 (Project all lenses):** When valid, it emits everything to standard paths under `<out-dir>`:
+- **Gate 2 (Project all lenses):** When valid, it emits everything to standard paths under the resolved `<projection-dir>`:
   - `openapi.json` — OpenAPI 3.0.3 contract
   - `.kiro/specs/<domain>/requirements.md`, `design.md`, `tasks.md` — AWS Kiro agentic specs
   - `docs/diagrams/system-context.mmd` — C4 Level 1 context diagram
@@ -286,21 +296,21 @@ npx -y @simway/spica build .spica/<domain>.adm.json -o <out-dir>
 #### With CLI:
 * **AWS Kiro Agentic Specs (.kiro/specs/):**
   ```bash
-  spica project-kiro <domain>.adm.json -o .kiro/specs/<feature>
+  spica project-kiro "<adm-file>" -o "<projection-dir>/.kiro/specs/<feature>"
   # or zero-install:
-  npx -y @simway/spica project-kiro <domain>.adm.json -o .kiro/specs/<feature>
+  npx -y @simway/spica project-kiro "<adm-file>" -o "<projection-dir>/.kiro/specs/<feature>"
   ```
 * **OpenAPI 3.0 Contract:**
   ```bash
-  spica project-openapi <domain>.adm.json -o openapi.json
+  spica project-openapi "<adm-file>" -o "<projection-dir>/openapi.json"
   # or zero-install:
-  npx -y @simway/spica project-openapi <domain>.adm.json -o openapi.json
+  npx -y @simway/spica project-openapi "<adm-file>" -o "<projection-dir>/openapi.json"
   ```
 * **Generate 1-Click Interactive Browser Link:**
   ```bash
-  spica share <domain>.adm.json
+  spica share "<adm-file>"
   # or zero-install:
-  npx -y @simway/spica share <domain>.adm.json
+  npx -y @simway/spica share "<adm-file>"
   ```
 
 #### Without CLI:

@@ -18,7 +18,7 @@ import {
 } from "./evaluator.js";
 
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
-const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
 const DEFAULT_COMMANDS: Record<AxAgent, { command: string; args: string[] }> = {
   claude: {

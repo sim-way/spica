@@ -56,7 +56,8 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
         "C4",
         "Kiro",
         "Mermaid",
-        ".spica/<domain>.adm.json",
+        "<adm-file>",
+        "SPICA_OUTPUT_DIR",
         "npx -y @simway/spica validate",
         "Ratify candidate domain model & project requested lens?",
         "npx -y @simway/spica build",
@@ -66,6 +67,8 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
       ]) {
         expect(content, `${cfg.name} (${cfg.relPath}) missing "${expected}"`).toContain(expected);
       }
+      expect(content).not.toContain(".spica/<domain>.adm.json");
+      expect(content).toContain("do not assume it is unset");
     }
   });
 
@@ -80,7 +83,7 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     expect(skill).toContain("Genesis Clarification & Ratification Window");
     expect(skill).toContain("Ratify candidate domain model & project requested lens?");
     expect(skill).toContain("Deterministic Projection & Permanent Anchor");
-    expect(skill).toContain(".spica/<domain>.adm.json");
+    expect(skill).not.toContain(".spica/<domain>.adm.json");
   });
 
   it("advertises C4 context prompts and supports unratified non-interactive drafts", () => {
@@ -96,5 +99,16 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     expect(skill).toContain("In a non-interactive run where the user cannot respond");
     expect(skill).toContain("do not wait for ratification");
     expect(skill).toContain("Never present invented details as confirmed facts");
+  });
+
+  it("directs agents to honor output overrides for ADM and projections", () => {
+    const skill = fs.readFileSync(SKILL_PATH, "utf-8");
+
+    expect(skill).toContain("Honor an explicit user-requested path for the corresponding ADM or projection first");
+    expect(skill).toContain("if `SPICA_OUTPUT_DIR` is set, use that directory for the ADM and generated projections");
+    expect(skill).toContain("inspect the process environment for `SPICA_OUTPUT_DIR`");
+    expect(skill).toContain('use `spica new "<domain>" --json`');
+    expect(skill).toContain('spica new "<domain>" --out "<adm-file>"');
+    expect(skill).toContain('spica build "<adm-file>" --out "<projection-dir>"');
   });
 });

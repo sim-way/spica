@@ -1,8 +1,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { sync: spawnSync } = require('cross-spawn');
 
-const input = process.argv[2];
+const pureInput = process.env.SPICA_EVAL_PURE_INPUT === '1';
+const input = pureInput ? process.env.SPICA_EVAL_INPUT : process.argv[2];
 const agent = process.env.SPICA_EVAL_SKILL_AGENT;
 const DEFAULTS = {
   claude: {
@@ -40,7 +42,7 @@ const DEFAULTS = {
 if (!input) {
   throw new Error('Promptfoo did not provide a prompt');
 }
-const prompt = `${input} This is a non-interactive request: do not wait for ratification.`;
+const prompt = pureInput ? input : `${input} This is a non-interactive request: do not wait for ratification.`;
 if (!Object.hasOwn(DEFAULTS, agent)) {
   throw new Error(
     `SPICA_EVAL_SKILL_AGENT must be one of: ${Object.keys(DEFAULTS).join(', ')}.`,
@@ -60,13 +62,45 @@ function files(directory, base = projectRoot) {
   });
 }
 
+function projectArtifacts(directory = projectRoot, includeEval = false) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (['.git', 'node_modules'].includes(entry.name) || (!includeEval && entry.name === '.spica-eval')) return [];
+      return projectArtifacts(file, includeEval);
+    }
+    return entry.isFile() && (entry.name.endsWith('.adm.json') || entry.name === 'system-context.mmd')
+      ? [path.relative(projectRoot, file)]
+      : [];
+  });
+}
+
+function artifactState(file) {
+  const absolute = path.join(projectRoot, file);
+  const stat = fs.statSync(absolute);
+  const hash = createHash('sha256').update(fs.readFileSync(absolute)).digest('hex');
+  return `${stat.mtimeMs}:${stat.ctimeMs}:${hash}`;
+}
+
+function pureArtifacts() {
+  const output = process.env.SPICA_EVAL_SKILL_OUTPUT;
+  return [...new Set([
+    ...projectArtifacts(),
+    ...(output ? files(path.resolve(projectRoot, output)).filter((file) =>
+      file.endsWith('.adm.json') || path.basename(file) === 'system-context.mmd',
+    ) : []),
+  ])];
+}
+
 function resolveArgs() {
   const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
   const configuredArgs = process.env[`${prefix}_ARGS`];
+  const substitute = (arg) => arg.replaceAll(
+    /\{\{prompt\}\}|\{\{workspace\}\}/g,
+    (placeholder) => placeholder === '{{prompt}}' ? prompt : projectRoot,
+  );
   if (!configuredArgs) {
-    return DEFAULTS[agent].args.map((arg) =>
-      arg.replaceAll('{{prompt}}', prompt).replaceAll('{{workspace}}', projectRoot),
-    );
+    return DEFAULTS[agent].args.map(substitute);
   }
 
   let args;
@@ -79,14 +113,12 @@ function resolveArgs() {
   if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string')) {
     throw new Error(`${prefix}_ARGS must be a JSON string array.`);
   }
-  return args.map((arg) =>
-    arg.replaceAll('{{prompt}}', prompt).replaceAll('{{workspace}}', projectRoot),
-  );
+  return args.map(substitute);
 }
 
 function getTimeout() {
   const value = process.env.SPICA_EVAL_AGENT_TIMEOUT_MS;
-  if (value === undefined) return 900000;
+  if (value === undefined) return 30 * 60 * 1000;
   const timeoutMs = Number(value);
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
     throw new Error('SPICA_EVAL_AGENT_TIMEOUT_MS must be a positive integer.');
@@ -203,6 +235,15 @@ function parseEvents(stdout) {
 
 const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
 const command = process.env[`${prefix}_BIN`] || DEFAULTS[agent].command;
+const skillOutputPath = path.resolve(
+  projectRoot,
+  process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
+);
+const projectAdms = () => projectArtifacts(projectRoot, true).filter((file) => file.endsWith('.adm.json'));
+const previousAdms = new Map(projectAdms().map((file) => [file, artifactState(file)]));
+const previousArtifacts = pureInput
+  ? new Map(pureArtifacts().map((file) => [file, artifactState(file)]))
+  : undefined;
 const run = spawnSync(
   command,
   resolveArgs(),
@@ -213,26 +254,36 @@ if (run.stderr) {
 }
 
 const events = parseEvents(run.stdout || '');
-const skillOutputPath = path.resolve(
-  projectRoot,
-  process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
-);
-const generatedFiles = files(skillOutputPath);
+const misplacedAdms = projectAdms().filter((file) => {
+  const relative = path.relative(skillOutputPath, path.join(projectRoot, file));
+  const outsideOutput = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  return outsideOutput && previousAdms.get(file) !== artifactState(file);
+});
+const generatedFiles = pureInput
+  ? pureArtifacts().filter((file) => previousArtifacts.get(file) !== artifactState(file))
+  : files(skillOutputPath);
 const outputFiles = generatedFiles.filter((file) => file.endsWith('.adm.json'));
 const projectionFiles = generatedFiles.filter((file) => !file.endsWith('.adm.json'));
 const stderr = (run.stderr || '').trim();
-const error = run.error
+const agentError = run.error
   ? run.error.code === 'ENOENT'
     ? `${agent} CLI executable "${command}" was not found. Install the CLI and ensure it is on PATH, or set ${prefix}_BIN to its full path.`
     : `Unable to start ${agent} CLI "${command}": ${run.error.message}`
   : run.status !== 0
     ? `${agent} CLI exited with code ${run.status}${stderr ? `: ${stderr.slice(-2000)}` : '.'}`
     : undefined;
+const error = [
+  agentError,
+  misplacedAdms.length
+    ? `ADM files created or modified outside the skill run directory: ${misplacedAdms.join(', ')}. These files were not moved or reverted.`
+    : undefined,
+].filter(Boolean).join('\n') || undefined;
 console.log(JSON.stringify({
   exitCode: run.status,
   error,
   agent,
   projectRoot,
+  pureInput,
   tools: [...new Set(events.flatMap(eventTools))],
   skills: [...new Set(events.flatMap(eventSkills))],
   files: outputFiles,

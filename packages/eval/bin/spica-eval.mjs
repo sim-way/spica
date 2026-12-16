@@ -84,11 +84,13 @@ const selected = command === "eval"
     };
 
 let skillInput = process.env.SPICA_EVAL_INPUT || defaultSkillInput;
+let pureSkillInput = false;
 if (isSkillCommand) {
   const inputIndex = forwardedArgs.findIndex(
     (arg) => arg === "--input" || arg.startsWith("--input="),
   );
   if (inputIndex !== -1) {
+    pureSkillInput = true;
     const inputArg = forwardedArgs[inputIndex];
     skillInput = inputArg === "--input"
       ? forwardedArgs[inputIndex + 1]
@@ -110,7 +112,7 @@ const skillOutputPath = isSkillCommand
 const skillOutputRelative = skillOutputPath
   ? path.relative(projectRoot, skillOutputPath).split(path.sep).join("/")
   : undefined;
-if (skillOutputRelative) {
+if (skillOutputRelative && !pureSkillInput) {
   const skillAdmPath = `${skillOutputRelative}/SkillCheck.adm.json`;
   skillInput = [
     skillInput,
@@ -132,8 +134,10 @@ const env = {
   ...process.env,
   SPICA_EVAL_PROJECT_ROOT: projectRoot,
   SPICA_EVAL_INPUT: skillInput,
+  SPICA_EVAL_PURE_INPUT: pureSkillInput ? "1" : "0",
   ...(isSkillCommand ? { SPICA_EVAL_SKILL_AGENT: skillAgent } : {}),
   ...(skillOutputRelative ? { SPICA_EVAL_SKILL_OUTPUT: skillOutputRelative } : {}),
+  ...(pureSkillInput ? { SPICA_OUTPUT_DIR: skillOutputPath } : {}),
   SPICA_EVAL_SANDBOX:
     process.env.SPICA_EVAL_SANDBOX
       ? path.resolve(projectRoot, process.env.SPICA_EVAL_SANDBOX)

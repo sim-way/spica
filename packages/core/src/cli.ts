@@ -79,6 +79,9 @@ Options:
   --build-timestamp            Print the build timestamp in UTC (development)
   --help, -h                   Show this help message
 
+Environment:
+  SPICA_OUTPUT_DIR             Default output directory for "new" and "build"
+
 Examples:
   npx -y @simway/spica init
   npx -y @simway/spica init . --ide copilot --force
@@ -389,9 +392,16 @@ interface AdmDiscovery {
   error?: string;
 }
 
+function configuredOutputDir(): string | undefined {
+  const value = process.env.SPICA_OUTPUT_DIR;
+  if (value === undefined) return undefined;
+  if (!value.trim()) throw new Error("SPICA_OUTPUT_DIR must be a non-empty directory path.");
+  return path.resolve(process.cwd(), value);
+}
+
 /**
  * Resolve the ADM source for `spica build` when no explicit <file> is given.
- * Fallback order: `.spica/*.adm.json` → `./*.adm.json`.
+ * Fallback order: configured output directory → `.spica/*.adm.json` → `./*.adm.json`.
  * Ambiguity (multiple candidates) is surfaced as an error rather than guessed.
  */
 function discoverAdmFile(): AdmDiscovery {
@@ -406,6 +416,15 @@ function discoverAdmFile(): AdmDiscovery {
       .sort()
       .map((f) => path.join(prefix, f));
   };
+
+  const configuredDir = configuredOutputDir();
+  if (configuredDir) {
+    const matches = collect(configuredDir, configuredDir);
+    if (matches.length > 1) {
+      return { error: `Multiple ADM files found in ${configuredDir} (${matches.join(", ")}). Pass an explicit <file> argument.` };
+    }
+    if (matches.length === 1) return { file: matches[0] };
+  }
 
   const spicaMatches = collect(spicaDir, path.join(".spica"));
   if (spicaMatches.length > 0) {
@@ -490,7 +509,7 @@ function runBuild(args: string[]): number {
   }
 
   // Gate 2: Multi-Lens Projection — emit all lenses atomically under outDir.
-  const base = outDir ? path.resolve(process.cwd(), outDir) : process.cwd();
+  const base = outDir ? path.resolve(process.cwd(), outDir) : configuredOutputDir() ?? process.cwd();
   const written: string[] = [];
 
   // 1. OpenAPI 3.0.3 contract.
@@ -734,7 +753,7 @@ function parseNewArgs(args: string[]): { opts: NewArgs; error?: string } {
 function resolveNewOutputPath(out: string | undefined, domainName: string): string {
   const defaultFile = `${domainName}.adm.json`;
   if (!out) {
-    return path.resolve(process.cwd(), ".spica", defaultFile);
+    return path.join(configuredOutputDir() ?? path.resolve(process.cwd(), ".spica"), defaultFile);
   }
   const resolved = path.resolve(process.cwd(), out);
   // A `.json` suffix denotes an explicit file path; otherwise `--out` is a
@@ -793,7 +812,8 @@ async function runNewInteractive(): Promise<number> {
     const title = (await rl.question(`System title (default "${domainName} System"): `)).trim();
     const actor = (await rl.question(`Primary actor (default "Admin"): `)).trim();
     const aggregate = (await rl.question(`Aggregate name (default "${domainName}"): `)).trim();
-    const out = (await rl.question(`Output path (default ".spica/${domainName}.adm.json"): `)).trim();
+    const defaultPath = resolveNewOutputPath(undefined, domainName);
+    const out = (await rl.question(`Output path (default "${defaultPath}"): `)).trim();
 
     const model = buildScaffoldModel({
       domain: domainRaw,
