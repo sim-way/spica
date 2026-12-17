@@ -372,7 +372,6 @@ function runAgent(projectRoot, runId, agent, input) {
         SPICA_EVAL_PROJECT_ROOT: projectRoot,
         SPICA_EVAL_OUTPUT: rawReportPath,
         SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
-        SPICA_EVAL_UNBIASED_SMOKE: "1",
       },
       encoding: "utf8",
       maxBuffer: 128 * 1024 * 1024,

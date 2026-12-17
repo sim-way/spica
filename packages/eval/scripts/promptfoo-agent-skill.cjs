@@ -4,10 +4,9 @@ const { createHash } = require('node:crypto');
 const { sync: spawnSync } = require('cross-spawn');
 
 const pureInput = process.env.SPICA_EVAL_PURE_INPUT === '1';
-const unbiasedSmoke = process.env.SPICA_EVAL_UNBIASED_SMOKE === '1';
-const rawInput = pureInput || unbiasedSmoke;
-const input = rawInput ? process.env.SPICA_EVAL_INPUT : process.argv[2];
+const input = pureInput ? process.env.SPICA_EVAL_INPUT : process.argv[2];
 const agent = process.env.SPICA_EVAL_SKILL_AGENT;
+const smokeRun = Boolean(process.env.SPICA_EVAL_SMOKE_INVOCATION);
 const DEFAULTS = {
   claude: {
     command: 'claude',
@@ -46,7 +45,7 @@ const DEFAULTS = {
 if (!input) {
   throw new Error('Promptfoo did not provide a prompt');
 }
-const prompt = rawInput
+const prompt = pureInput
   ? input
   : `${input} This is a non-interactive request: do not wait for ratification.`;
 if (!Object.hasOwn(DEFAULTS, agent)) {
@@ -95,15 +94,11 @@ function artifactState(file) {
 function pureArtifacts() {
   const output = process.env.SPICA_EVAL_SKILL_OUTPUT;
   return [...new Set([
-    ...projectArtifacts(),
+    ...projectArtifacts(projectRoot, false, smokeRun),
     ...(output ? files(path.resolve(projectRoot, output)).filter((file) =>
       file.endsWith('.adm.json') || path.basename(file) === 'system-context.mmd',
     ) : []),
   ])];
-}
-
-function smokeArtifacts() {
-  return projectArtifacts(projectRoot, false, true);
 }
 
 function resolveArgs() {
@@ -291,15 +286,15 @@ const skillOutputPath = path.resolve(
   projectRoot,
   process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
 );
-const projectAdms = () => projectArtifacts(projectRoot, true).filter((file) => file.endsWith('.adm.json'));
+const projectAdms = () => projectArtifacts(projectRoot, true, smokeRun)
+  .filter((file) => file.endsWith('.adm.json'));
 const previousAdms = new Map(projectAdms().map((file) => [file, artifactState(file)]));
-const previousArtifacts = rawInput
-  ? new Map((unbiasedSmoke ? smokeArtifacts() : pureArtifacts())
-    .map((file) => [file, artifactState(file)]))
+const previousArtifacts = pureInput
+  ? new Map(pureArtifacts().map((file) => [file, artifactState(file)]))
   : undefined;
 if (process.env.SPICA_EVAL_SMOKE_INVOCATION) {
   const environment = Object.fromEntries(
-    ['SPICA_EVAL_PROJECT_ROOT', 'SPICA_EVAL_SKILL_AGENT', 'SPICA_EVAL_SKILL_OUTPUT', 'SPICA_EVAL_PURE_INPUT', 'SPICA_EVAL_UNBIASED_SMOKE', 'SPICA_EVAL_INPUT']
+    ['SPICA_EVAL_PROJECT_ROOT', 'SPICA_EVAL_SKILL_AGENT', 'SPICA_EVAL_SKILL_OUTPUT', 'SPICA_EVAL_PURE_INPUT', 'SPICA_EVAL_INPUT']
       .filter((key) => process.env[key] !== undefined)
       .map((key) => [key, process.env[key]]),
   );
@@ -324,9 +319,8 @@ const misplacedAdms = projectAdms().filter((file) => {
   const outsideOutput = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
   return outsideOutput && previousAdms.get(file) !== artifactState(file);
 });
-const generatedFiles = rawInput
-  ? (unbiasedSmoke ? smokeArtifacts() : pureArtifacts())
-    .filter((file) => previousArtifacts.get(file) !== artifactState(file))
+const generatedFiles = pureInput
+  ? pureArtifacts().filter((file) => previousArtifacts.get(file) !== artifactState(file))
   : files(skillOutputPath);
 const outputFiles = generatedFiles.filter((file) => file.endsWith('.adm.json'));
 const projectionFiles = generatedFiles.filter((file) => !file.endsWith('.adm.json'));
@@ -350,7 +344,7 @@ console.log(JSON.stringify({
   agent,
   projectRoot,
   pureInput,
-  unbiasedSmoke,
+  skillOutput: process.env.SPICA_EVAL_SKILL_OUTPUT || null,
   tools: [...new Set(events.flatMap(eventTools))],
   skills: [...new Set(events.flatMap(eventSkills))],
   tokenUsage: eventTokenUsage(events),

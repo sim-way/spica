@@ -24,12 +24,19 @@ tests:
       - type: javascript
         value: |
           const r = JSON.parse(output);
-          return r.pureInput || r.unbiasedSmoke
-            ? r.files.some((f) => f.endsWith('.adm.json'))
-            : r.files.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+SkillCheck\.adm\.json$/.test(f));
+          const outputDir = typeof r.skillOutput === 'string'
+            ? `${r.skillOutput.replaceAll('\\', '/').replace(/\/+$/, '')}/`
+            : null;
+          return outputDir !== null && r.files.some((f) =>
+            f.replaceAll('\\', '/').startsWith(outputDir) && f.endsWith('.adm.json'));
       - type: javascript
         value: |
           const r = JSON.parse(output);
-          return r.pureInput || r.unbiasedSmoke
-            ? r.projections.some((f) => /(?:^|[\\/])system-context\.mmd$/.test(f))
-            : r.projections.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+docs[\\/]+diagrams[\\/]+system-context\.mmd$/.test(f));
+          const outputDir = typeof r.skillOutput === 'string'
+            ? `${r.skillOutput.replaceAll('\\', '/').replace(/\/+$/, '')}/`
+            : null;
+          return outputDir !== null && r.projections.some((f) => {
+            const normalized = f.replaceAll('\\', '/');
+            return normalized.startsWith(outputDir) &&
+              /(?:^|\/)system-context\.mmd$/.test(normalized);
+          });

@@ -100,7 +100,7 @@ describe("agent skill-trigger check", () => {
     }
   });
 
-  it.each([true, false])("uses the default Claude model (smoke: %s)", (smoke) => {
+  it.each([true, false])("uses the default Claude model (pure input: %s)", (pureInput) => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-claude-default-"));
     const invocationPath = path.join(projectRoot, "invocation.json");
     const prompt = "Draw a C4 system context diagram";
@@ -111,7 +111,7 @@ describe("agent skill-trigger check", () => {
       SPICA_EVAL_SKILL_AGENT: "claude",
       SPICA_EVAL_CLAUDE_BIN: process.execPath,
       SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
-      SPICA_EVAL_UNBIASED_SMOKE: smoke ? "1" : "0",
+      SPICA_EVAL_PURE_INPUT: pureInput ? "1" : "0",
     };
     delete env.SPICA_EVAL_CLAUDE_ARGS;
 
@@ -122,7 +122,7 @@ describe("agent skill-trigger check", () => {
       expect(invocation.args).toEqual([
         "-p", "--output-format", "stream-json", "--verbose",
         "--dangerously-skip-permissions", "--model", "qwen3.8:27b",
-        smoke ? prompt : `${prompt} This is a non-interactive request: do not wait for ratification.`,
+        pureInput ? prompt : `${prompt} This is a non-interactive request: do not wait for ratification.`,
       ]);
     } finally {
       fs.rmSync(projectRoot, { recursive: true, force: true });
@@ -181,7 +181,7 @@ describe("agent skill-trigger check", () => {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       SPICA_EVAL_PROJECT_ROOT: projectRoot,
-      SPICA_EVAL_UNBIASED_SMOKE: "1",
+      SPICA_EVAL_PURE_INPUT: "1",
       SPICA_EVAL_INPUT: prompt,
       SPICA_EVAL_SKILL_AGENT: "codex",
       SPICA_EVAL_CODEX_BIN: process.execPath,
@@ -217,7 +217,7 @@ describe("agent skill-trigger check", () => {
             env: {
               ...process.env,
               SPICA_EVAL_PROJECT_ROOT: projectRoot,
-              SPICA_EVAL_UNBIASED_SMOKE: "1",
+              SPICA_EVAL_PURE_INPUT: "1",
               SPICA_EVAL_INPUT: prompt,
               SPICA_EVAL_SKILL_AGENT: agent,
               [`${prefix}_BIN`]: process.execPath,
@@ -245,7 +245,7 @@ describe("agent skill-trigger check", () => {
         env: {
           ...process.env,
           SPICA_EVAL_PROJECT_ROOT: projectRoot,
-          SPICA_EVAL_UNBIASED_SMOKE: "1",
+          SPICA_EVAL_PURE_INPUT: "1",
           SPICA_EVAL_INPUT: prompt,
           SPICA_EVAL_SKILL_AGENT: "codex",
           SPICA_EVAL_CODEX_BIN: process.execPath,
@@ -262,22 +262,23 @@ describe("agent skill-trigger check", () => {
     }
   });
 
-  it("counts only smoke artifacts created or modified by the current agent", () => {
+  it("counts skill-run outputs and excludes smoke-run artifacts", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-smoke-artifacts-"));
-    const admPath = path.join(projectRoot, ".spica", "Existing.adm.json");
-    const diagramPath = path.join(projectRoot, "docs", "diagrams", "system-context.mmd");
+    const outputPath = path.join(".spica-eval", "skill-runs", "run");
+    const invocationPath = path.join(projectRoot, ".smoke", "runs", "run", "codex.invocation.json");
 
     try {
-      fs.mkdirSync(path.dirname(admPath), { recursive: true });
-      fs.mkdirSync(path.dirname(diagramPath), { recursive: true });
-      fs.writeFileSync(admPath, "{}");
-      fs.writeFileSync(diagramPath, "old diagram");
+      fs.mkdirSync(path.dirname(invocationPath), { recursive: true });
+      fs.mkdirSync(path.join(projectRoot, ".spica"), { recursive: true });
+      fs.writeFileSync(path.join(projectRoot, ".spica", "Existing.adm.json"), "{}");
       const env = {
         ...process.env,
         SPICA_EVAL_PROJECT_ROOT: projectRoot,
-        SPICA_EVAL_UNBIASED_SMOKE: "1",
+        SPICA_EVAL_PURE_INPUT: "1",
         SPICA_EVAL_INPUT: "prompt",
         SPICA_EVAL_SKILL_AGENT: "codex",
+        SPICA_EVAL_SKILL_OUTPUT: outputPath,
+        SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
         SPICA_EVAL_CODEX_BIN: process.execPath,
       };
       const unchanged = JSON.parse(execFileSync(process.execPath, [scriptPath, "prompt"], {
@@ -293,12 +294,15 @@ describe("agent skill-trigger check", () => {
           ...env,
           SPICA_EVAL_CODEX_ARGS: JSON.stringify([
             "-e",
-            "const fs = require('node:fs'); fs.writeFileSync('.spica/Existing.adm.json', '{\"updated\":true}'); fs.writeFileSync('docs/diagrams/system-context.mmd', 'new diagram');",
+            "const fs = require('node:fs'); const path = require('node:path'); const output = process.env.SPICA_EVAL_SKILL_OUTPUT; fs.mkdirSync(path.join(output, 'docs', 'diagrams'), { recursive: true }); fs.writeFileSync(path.join(output, 'Allowed.adm.json'), '{}'); fs.writeFileSync(path.join(output, 'docs', 'diagrams', 'system-context.mmd'), 'flowchart TD'); fs.mkdirSync('.smoke', { recursive: true }); fs.writeFileSync('.smoke/ignored.adm.json', '{}');",
           ]),
         },
       }));
-      expect(changed.files).toEqual([path.join(".spica", "Existing.adm.json")]);
-      expect(changed.projections).toEqual([path.join("docs", "diagrams", "system-context.mmd")]);
+      expect(changed.error).toBeUndefined();
+      expect(changed.files).toEqual([path.join(outputPath, "Allowed.adm.json")]);
+      expect(changed.projections).toEqual([
+        path.join(outputPath, "docs", "diagrams", "system-context.mmd"),
+      ]);
     } finally {
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }

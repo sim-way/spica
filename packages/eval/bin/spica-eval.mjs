@@ -70,7 +70,6 @@ if (command === "--help" || command === "-h") {
 }
 
 const isSkillCommand = command === "skill";
-const unbiasedSmoke = isSkillCommand && process.env.SPICA_EVAL_UNBIASED_SMOKE === "1";
 let skillAgent;
 if (command === "skill") {
   const agentIndex = forwardedArgs.findIndex(
@@ -125,7 +124,7 @@ if (isSkillCommand) {
 const runId = createEvalRunId();
 const outputDirectory = path.join(projectRoot, ".spica-eval");
 fs.mkdirSync(outputDirectory, { recursive: true });
-const skillOutputPath = isSkillCommand && !unbiasedSmoke
+const skillOutputPath = isSkillCommand
   ? createSkillOutputPath(projectRoot, skillAgent, runId)
   : undefined;
 const skillOutputRelative = skillOutputPath
@@ -163,7 +162,6 @@ const env = {
       : path.join(outputDirectory, "runs"),
   SPICA_EVAL_OUTPUT: reportPath,
 };
-if (unbiasedSmoke) delete env.SPICA_EVAL_SKILL_OUTPUT;
 const runnerArgs =
   command === "eval"
     ? [path.join(packageRoot, "scripts", "run-eval.mjs"), ...forwardedArgs]

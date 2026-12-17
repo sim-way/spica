@@ -307,10 +307,9 @@ describe("spica-eval smoke runner", () => {
     const fakeAgent = [
       "const fs = require('node:fs');",
       "const path = require('node:path');",
-      "const output = process.cwd();",
-      "fs.mkdirSync(path.join(output, '.spica'), { recursive: true });",
+      "const output = process.env.SPICA_OUTPUT_DIR;",
       "fs.mkdirSync(path.join(output, 'docs', 'diagrams'), { recursive: true });",
-      `fs.writeFileSync(path.join(output, '.spica', 'Library.adm.json'), ${JSON.stringify(admText)});`,
+      `fs.writeFileSync(path.join(output, 'Library.adm.json'), ${JSON.stringify(admText)});`,
       `fs.writeFileSync(path.join(output, 'docs', 'diagrams', 'system-context.mmd'), ${JSON.stringify(diagram)});`,
       "process.stdout.write(JSON.stringify({ type: 'tool.execution_start', data: { toolName: 'skill', arguments: { skill: 'spica-architect' } } }) + '\\n');",
       "process.stdout.write(JSON.stringify({ type: 'result', usage: { input_tokens: 321, output_tokens: 87 } }) + '\\n');",
@@ -356,11 +355,18 @@ describe("spica-eval smoke runner", () => {
         totalTokens: 408,
       });
       const invocation = scorecard.agents.claude.invocation;
+      const skillOutput = path.join(projectRoot, invocation.environment.SPICA_EVAL_SKILL_OUTPUT);
       expect(invocation.command).toBe(process.execPath);
       expect(invocation.cwd).toBe(projectRoot);
       expect(invocation.args.slice(0, 2)).toEqual(["-e", fakeAgent]);
       expect(invocation.args[2]).toBe("Draw a C4 'system' context diagram with {{workspace}} and $&");
       expect(invocation.args[3]).toBe(projectRoot);
+      expect(invocation.environment.SPICA_EVAL_SKILL_OUTPUT).toMatch(
+        /^\.spica-eval[\\/]+skill-runs[\\/]+claude-/,
+      );
+      expect(fs.existsSync(path.join(skillOutput, "Library.adm.json"))).toBe(true);
+      expect(fs.existsSync(path.join(skillOutput, "docs", "diagrams", "system-context.mmd"))).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, ".spica"))).toBe(false);
       expect(scorecard.agents.claude.environment).toMatchObject({
         SPICA_EVAL_CLAUDE_BIN: process.execPath,
         SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", fakeAgent, "{{prompt}}", "{{workspace}}"]),

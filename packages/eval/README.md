@@ -198,11 +198,13 @@ non-interactive permission options appropriate to each CLI.
 ## Run the local-LLM smoke matrix in WSL
 
 The smoke runner checks the canonical C4 prompt against all four coding-agent
-CLIs sequentially. Unlike the guided `skill` command, smoke passes exactly
-`Draw a C4 system context diagram` (or the provided `--input`) to each agent,
-without appended Spica or non-interactive instructions. The configured CLI
-options and `SPICA_EVAL_AGENT_TIMEOUT_MS` still control headless execution.
-Agents choose their own output paths and can write to normal project paths.
+CLIs sequentially. Each item runs the normal `spica-eval skill --input` flow:
+it passes exactly `Draw a C4 system context diagram` (or the provided
+`--input`) to the agent, without adding prompt text, and gives that item a
+unique `.spica-eval/skill-runs/<agent>-<run-id>/` output directory through
+`SPICA_OUTPUT_DIR`. Smoke scorecards and logs remain under `.smoke/`; generated
+ADMs and projections are kept with the corresponding skill run. The configured
+CLI options and `SPICA_EVAL_AGENT_TIMEOUT_MS` still control headless execution.
 Run it from a clean, disposable checkout because the agent CLIs receive the
 project directory and may access files permitted to your user.
 The runner stores scorecards at `.smoke/<run_id>.json`, refreshes
@@ -273,15 +275,20 @@ preserves per-agent exit status, assertion status, measured ADM validation
 time (with a 50 ms budget), latency, and available token counts in the JSON
 scorecard. Failed agents do not stop the remaining selected agents.
 Smoke scoring looks for ADM files and `system-context.mmd` files created or
-modified by each agent within the project, excluding `.git`, `node_modules`,
-`.spica-eval`, and `.smoke`. Existing unchanged files do not count.
+modified in that item's output directory. New or modified ADMs outside the
+item's output directory are reported as misplaced; existing unchanged files
+do not count. The artifact scan excludes `.git`, `node_modules`, and the
+smoke-run `.smoke/` directory.
 
 The summary and scorecard record each agent's executable, exact argument array,
 working directory, and relevant environment settings. Commands are passed as
-separate arguments without a shell. The command and settings are also in
-`.smoke/runs/<run_id>/<agent>.log`, with the invocation alone in
-`<agent>.invocation.json`. If the CLI fails its initial version check, no agent
-command is recorded. Earlier runs cannot be retroactively populated.
+separate arguments without a shell. Under `.smoke/runs/<run_id>/`, each run
+writes `status.json` (the run's current scorecard), and each selected agent
+gets `<agent>.promptfoo.json` (raw Promptfoo output), `<agent>.log` (command
+details and output), and `<agent>.invocation.json` (invocation details alone).
+Background runs also write `runner.log` with the background runner's output.
+If the CLI fails its initial version check, no agent command is recorded.
+Earlier runs cannot be retroactively populated.
 
 For each agent that starts, `LATEST_SMOKE.md` and the agent log include a WSL
 shell command that can be copied to rerun the agent directly. Review it first:
