@@ -24,12 +24,12 @@ tests:
       - type: javascript
         value: |
           const r = JSON.parse(output);
-          return r.pureInput
+          return r.pureInput || r.unbiasedSmoke
             ? r.files.some((f) => f.endsWith('.adm.json'))
             : r.files.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+SkillCheck\.adm\.json$/.test(f));
       - type: javascript
         value: |
           const r = JSON.parse(output);
-          return r.pureInput
+          return r.pureInput || r.unbiasedSmoke
             ? r.projections.some((f) => /(?:^|[\\/])system-context\.mmd$/.test(f))
             : r.projections.some((f) => /^\.spica-eval[\\/]+skill-runs[\\/]+(?:claude|codex|cursor|copilot)-[^\\/]+[\\/]+docs[\\/]+diagrams[\\/]+system-context\.mmd$/.test(f));

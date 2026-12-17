@@ -30,6 +30,20 @@ const projectRoot = path.resolve(
   process.env.SPICA_EVAL_PROJECT_ROOT ?? process.env.INIT_CWD ?? process.cwd(),
 );
 const [command, ...forwardedArgs] = process.argv.slice(2);
+if (command === "smoke" || command === "status") {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(packageRoot, "scripts", "run-smoke.mjs"), command, ...forwardedArgs],
+    {
+      cwd: projectRoot,
+      env: { ...process.env, SPICA_EVAL_PROJECT_ROOT: projectRoot },
+      stdio: "inherit",
+    },
+  );
+  if (result.error) throw result.error;
+  process.exit(result.status ?? 1);
+}
+
 const defaultSkillInput = `Inspect this existing project's source code to understand its domain and
 architecture. Use the spica-architect skill to create or update a canonical
 Open ADM based on that source. Validate it with Spica and generate useful
@@ -43,15 +57,20 @@ if (command === "--help" || command === "-h") {
     "Commands:",
     "  eval           Run the AX benchmark scenarios",
     "  skill          Check the spica-architect skill with a coding agent",
+    "  smoke          Run the C4 skill smoke matrix",
+    "  status         Inspect the latest smoke run",
     "",
     "Options:",
     "  --agent <name>  Select claude, codex, cursor, or copilot for skill",
     "  --input <text>  Set the skill-check prompt",
+    "  --agents <list> Comma-separated smoke agents (default: all four)",
+    "  --bg            Start a detached smoke run",
   ].join("\n"));
   process.exit(0);
 }
 
 const isSkillCommand = command === "skill";
+const unbiasedSmoke = isSkillCommand && process.env.SPICA_EVAL_UNBIASED_SMOKE === "1";
 let skillAgent;
 if (command === "skill") {
   const agentIndex = forwardedArgs.findIndex(
@@ -106,7 +125,7 @@ if (isSkillCommand) {
 const runId = createEvalRunId();
 const outputDirectory = path.join(projectRoot, ".spica-eval");
 fs.mkdirSync(outputDirectory, { recursive: true });
-const skillOutputPath = isSkillCommand
+const skillOutputPath = isSkillCommand && !unbiasedSmoke
   ? createSkillOutputPath(projectRoot, skillAgent, runId)
   : undefined;
 const skillOutputRelative = skillOutputPath
@@ -144,6 +163,7 @@ const env = {
       : path.join(outputDirectory, "runs"),
   SPICA_EVAL_OUTPUT: reportPath,
 };
+if (unbiasedSmoke) delete env.SPICA_EVAL_SKILL_OUTPUT;
 const runnerArgs =
   command === "eval"
     ? [path.join(packageRoot, "scripts", "run-eval.mjs"), ...forwardedArgs]

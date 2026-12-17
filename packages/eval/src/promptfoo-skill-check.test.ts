@@ -100,6 +100,35 @@ describe("agent skill-trigger check", () => {
     }
   });
 
+  it.each([true, false])("uses the default Claude model (smoke: %s)", (smoke) => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-claude-default-"));
+    const invocationPath = path.join(projectRoot, "invocation.json");
+    const prompt = "Draw a C4 system context diagram";
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      SPICA_EVAL_PROJECT_ROOT: projectRoot,
+      SPICA_EVAL_INPUT: prompt,
+      SPICA_EVAL_SKILL_AGENT: "claude",
+      SPICA_EVAL_CLAUDE_BIN: process.execPath,
+      SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
+      SPICA_EVAL_UNBIASED_SMOKE: smoke ? "1" : "0",
+    };
+    delete env.SPICA_EVAL_CLAUDE_ARGS;
+
+    try {
+      const result = spawnSync(process.execPath, [scriptPath, prompt], { encoding: "utf8", env });
+      expect(result.status).toBe(0);
+      const invocation = JSON.parse(fs.readFileSync(invocationPath, "utf8"));
+      expect(invocation.args).toEqual([
+        "-p", "--output-format", "stream-json", "--verbose",
+        "--dangerously-skip-permissions", "--model", "qwen3.8:27b",
+        smoke ? prompt : `${prompt} This is a non-interactive request: do not wait for ratification.`,
+      ]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
   it.each([true, false])(
     "reports misplaced ADMs for pure input %s without flagging unchanged files",
     (pureInput) => {
@@ -144,6 +173,136 @@ describe("agent skill-trigger check", () => {
       }
     },
   );
+
+  it("uses the Ollama profile and approval options for Codex by default", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-codex-default-"));
+    const invocationPath = path.join(projectRoot, "invocation.json");
+    const prompt = "Draw a C4 system context diagram";
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      SPICA_EVAL_PROJECT_ROOT: projectRoot,
+      SPICA_EVAL_UNBIASED_SMOKE: "1",
+      SPICA_EVAL_INPUT: prompt,
+      SPICA_EVAL_SKILL_AGENT: "codex",
+      SPICA_EVAL_CODEX_BIN: process.execPath,
+      SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
+    };
+    delete env.SPICA_EVAL_CODEX_ARGS;
+
+    try {
+      const result = spawnSync(process.execPath, [scriptPath, prompt], { encoding: "utf8", env });
+      expect(result.status).toBe(0);
+      const invocation = JSON.parse(fs.readFileSync(invocationPath, "utf8"));
+      expect(invocation.args).toEqual([
+        "--profile", "ollama", "--approve-for-me", "exec", "--json", prompt,
+      ]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it.each(["claude", "codex", "cursor", "copilot"])(
+    "passes the exact smoke prompt to %s",
+    (agent) => {
+      const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), `spica-smoke-prompt-${agent}-`));
+      const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
+      const prompt = "Draw a C4 system context diagram";
+
+      try {
+        execFileSync(
+          process.execPath,
+          [scriptPath, prompt],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              SPICA_EVAL_PROJECT_ROOT: projectRoot,
+              SPICA_EVAL_UNBIASED_SMOKE: "1",
+              SPICA_EVAL_INPUT: prompt,
+              SPICA_EVAL_SKILL_AGENT: agent,
+              [`${prefix}_BIN`]: process.execPath,
+              [`${prefix}_ARGS`]: JSON.stringify([
+                "-e",
+                "require('node:fs').writeFileSync('prompt.txt', process.argv[1])",
+                "{{prompt}}",
+              ]),
+            },
+          },
+        );
+        expect(fs.readFileSync(path.join(projectRoot, "prompt.txt"), "utf8")).toBe(prompt);
+      } finally {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("preserves placeholder-looking text and replacement characters inside the smoke prompt", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-smoke-raw-prompt-"));
+    const prompt = "Draw {{workspace}} with $& and {{prompt}}";
+    try {
+      execFileSync(process.execPath, [scriptPath, prompt], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          SPICA_EVAL_PROJECT_ROOT: projectRoot,
+          SPICA_EVAL_UNBIASED_SMOKE: "1",
+          SPICA_EVAL_INPUT: prompt,
+          SPICA_EVAL_SKILL_AGENT: "codex",
+          SPICA_EVAL_CODEX_BIN: process.execPath,
+          SPICA_EVAL_CODEX_ARGS: JSON.stringify([
+            "-e",
+            "require('node:fs').writeFileSync('prompt.txt', process.argv[1])",
+            "{{prompt}}",
+          ]),
+        },
+      });
+      expect(fs.readFileSync(path.join(projectRoot, "prompt.txt"), "utf8")).toBe(prompt);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("counts only smoke artifacts created or modified by the current agent", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-smoke-artifacts-"));
+    const admPath = path.join(projectRoot, ".spica", "Existing.adm.json");
+    const diagramPath = path.join(projectRoot, "docs", "diagrams", "system-context.mmd");
+
+    try {
+      fs.mkdirSync(path.dirname(admPath), { recursive: true });
+      fs.mkdirSync(path.dirname(diagramPath), { recursive: true });
+      fs.writeFileSync(admPath, "{}");
+      fs.writeFileSync(diagramPath, "old diagram");
+      const env = {
+        ...process.env,
+        SPICA_EVAL_PROJECT_ROOT: projectRoot,
+        SPICA_EVAL_UNBIASED_SMOKE: "1",
+        SPICA_EVAL_INPUT: "prompt",
+        SPICA_EVAL_SKILL_AGENT: "codex",
+        SPICA_EVAL_CODEX_BIN: process.execPath,
+      };
+      const unchanged = JSON.parse(execFileSync(process.execPath, [scriptPath, "prompt"], {
+        encoding: "utf8",
+        env: { ...env, SPICA_EVAL_CODEX_ARGS: JSON.stringify(["-e", "process.stdout.write('done')"]) },
+      }));
+      expect(unchanged.files).toEqual([]);
+      expect(unchanged.projections).toEqual([]);
+
+      const changed = JSON.parse(execFileSync(process.execPath, [scriptPath, "prompt"], {
+        encoding: "utf8",
+        env: {
+          ...env,
+          SPICA_EVAL_CODEX_ARGS: JSON.stringify([
+            "-e",
+            "const fs = require('node:fs'); fs.writeFileSync('.spica/Existing.adm.json', '{\"updated\":true}'); fs.writeFileSync('docs/diagrams/system-context.mmd', 'new diagram');",
+          ]),
+        },
+      }));
+      expect(changed.files).toEqual([path.join(".spica", "Existing.adm.json")]);
+      expect(changed.projections).toEqual([path.join("docs", "diagrams", "system-context.mmd")]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
 
   it("adds non-interactive instructions to custom prompts passed to the agent", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-skill-prompt-test-"));
@@ -271,6 +430,24 @@ describe("agent skill-trigger check", () => {
       });
 
       expect(report.skills).toEqual([]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("reports token usage when the agent emits structured usage metrics", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-token-usage-test-"));
+    try {
+      const report = runSkillCheck("claude", projectRoot, {
+        type: "result",
+        usage: { input_tokens: 321, output_tokens: 87 },
+      });
+
+      expect(report.tokenUsage).toEqual({
+        inputTokens: 321,
+        outputTokens: 87,
+        totalTokens: 408,
+      });
     } finally {
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }

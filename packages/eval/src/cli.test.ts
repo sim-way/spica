@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { projectSystemContextDiagram, validateAdm } from "@simway/spica";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -161,6 +162,7 @@ describe("spica-eval skill startup", () => {
         "const outputRoot = path.resolve(root, output);",
         "fs.writeFileSync(process.env.SPICA_EVAL_TEST_MARKER, JSON.stringify({ root, output, agent: process.env.SPICA_EVAL_SKILL_AGENT, sourceExists: fs.existsSync(path.join(root, 'src', 'domain.ts')) }));",
         "fs.mkdirSync(path.join(outputRoot, 'docs', 'diagrams'), { recursive: true });",
+
         "fs.writeFileSync(path.join(outputRoot, 'SkillCheck.adm.json'), '{}');",
         "fs.writeFileSync(path.join(outputRoot, 'docs', 'diagrams', 'system-context.mmd'), 'flowchart TD');",
         "process.stdout.write(JSON.stringify({ type: 'tool.execution_start', data: { toolName: 'skill', arguments: { skill: 'spica-architect' } } }) + '\\n');",
@@ -292,4 +294,235 @@ describe("spica-eval skill startup", () => {
       }
     },
   );
+});
+
+describe("spica-eval smoke runner", () => {
+  it("scores a valid generated ADM and records agent token metrics", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-smoke-pass-"));
+    const admPath = path.join(packageRoot, "..", "core", "test", "fixtures", "canonical-library.adm.json");
+    const admText = fs.readFileSync(admPath, "utf8");
+    const validation = validateAdm(JSON.parse(admText));
+    if (!validation.model) throw new Error("The canonical fixture must produce a valid ADM model.");
+    const diagram = projectSystemContextDiagram(validation.model);
+    const fakeAgent = [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const output = process.cwd();",
+      "fs.mkdirSync(path.join(output, '.spica'), { recursive: true });",
+      "fs.mkdirSync(path.join(output, 'docs', 'diagrams'), { recursive: true });",
+      `fs.writeFileSync(path.join(output, '.spica', 'Library.adm.json'), ${JSON.stringify(admText)});`,
+      `fs.writeFileSync(path.join(output, 'docs', 'diagrams', 'system-context.mmd'), ${JSON.stringify(diagram)});`,
+      "process.stdout.write(JSON.stringify({ type: 'tool.execution_start', data: { toolName: 'skill', arguments: { skill: 'spica-architect' } } }) + '\\n');",
+      "process.stdout.write(JSON.stringify({ type: 'result', usage: { input_tokens: 321, output_tokens: 87 } }) + '\\n');",
+    ].join("\n");
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [
+          path.join(packageRoot, "bin", "spica-eval.mjs"),
+          "smoke",
+          "--agents",
+          "claude",
+          "--input",
+          "Draw a C4 'system' context diagram with {{workspace}} and $&",
+        ],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", fakeAgent, "{{prompt}}", "{{workspace}}"]),
+            ANTHROPIC_AUTH_TOKEN: "test-environment-secret",
+            ANTHROPIC_BASE_URL: "http://127.0.0.1:11434",
+            UNRELATED_SMOKE_TEST_SECRET: "unrelated-environment-secret",
+          },
+        },
+      );
+
+      expect(result.status, result.stderr).toBe(0);
+      const smokeDirectory = path.join(projectRoot, ".smoke");
+      const scorecardName = fs.readdirSync(smokeDirectory).find((entry) => entry.endsWith(".json"));
+      expect(scorecardName).toBeDefined();
+      const scorecard = JSON.parse(fs.readFileSync(path.join(smokeDirectory, scorecardName!), "utf8"));
+      expect(scorecard.passed).toBe(true);
+      expect(scorecard.agents.claude.validation.status).toBe("pass");
+      expect(scorecard.agents.claude.validation.elapsedMs).toBeLessThan(50);
+      expect(scorecard.agents.claude.tokenUsage).toEqual({
+        inputTokens: 321,
+        outputTokens: 87,
+        totalTokens: 408,
+      });
+      const invocation = scorecard.agents.claude.invocation;
+      expect(invocation.command).toBe(process.execPath);
+      expect(invocation.cwd).toBe(projectRoot);
+      expect(invocation.args.slice(0, 2)).toEqual(["-e", fakeAgent]);
+      expect(invocation.args[2]).toBe("Draw a C4 'system' context diagram with {{workspace}} and $&");
+      expect(invocation.args[3]).toBe(projectRoot);
+      expect(scorecard.agents.claude.environment).toMatchObject({
+        SPICA_EVAL_CLAUDE_BIN: process.execPath,
+        SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", fakeAgent, "{{prompt}}", "{{workspace}}"]),
+        ANTHROPIC_BASE_URL: "http://127.0.0.1:11434",
+        ANTHROPIC_AUTH_TOKEN: "[REDACTED]",
+      });
+      expect(scorecard.agents.claude.environment).not.toHaveProperty("UNRELATED_SMOKE_TEST_SECRET");
+      const log = fs.readFileSync(
+        path.join(projectRoot, scorecard.artifacts.logs, "claude.log"),
+        "utf8",
+      );
+      const summary = fs.readFileSync(path.join(projectRoot, scorecard.artifacts.summary), "utf8");
+      expect(log).toContain(JSON.stringify(invocation, null, 2));
+      expect(summary).toContain("## Agent commands");
+      expect(summary).toContain("Draw a C4 'system' context diagram");
+      expect(summary).toContain("ANTHROPIC_BASE_URL");
+      expect(summary).toContain("[REDACTED]");
+      expect(scorecard.agents.claude.reproduce).toContain("Export ANTHROPIC_AUTH_TOKEN");
+      expect(scorecard.agents.claude.reproduce).toContain("'\\''system'\\''");
+      expect(JSON.stringify(scorecard)).not.toContain("test-environment-secret");
+      expect(log).not.toContain("test-environment-secret");
+      expect(summary).not.toContain("test-environment-secret");
+      if (process.platform !== "win32") {
+        const replay = spawnSync("bash", ["-c", scorecard.agents.claude.reproduce], {
+          encoding: "utf8",
+          env: { ...process.env, ANTHROPIC_AUTH_TOKEN: "test-environment-secret" },
+        });
+        expect(replay.status, replay.stderr).toBe(0);
+        expect(replay.stdout).toContain("tool.execution_start");
+      }
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("writes a failed scorecard and exposes it through status when an agent CLI is missing", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-smoke-"));
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "claude"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: "spica-smoke-cli-that-does-not-exist",
+          },
+        },
+      );
+
+      expect(result.status, result.stderr).toBe(1);
+      const smokeDirectory = path.join(projectRoot, ".smoke");
+      const scorecardName = fs.readdirSync(smokeDirectory).find((entry) => entry.endsWith(".json"));
+      expect(scorecardName).toBeDefined();
+
+      const scorecard = JSON.parse(fs.readFileSync(path.join(smokeDirectory, scorecardName!), "utf8"));
+      expect(scorecard.status).toBe("completed");
+      expect(scorecard.passed).toBe(false);
+      expect(scorecard.agents.claude.status).toBe("failed");
+      expect(scorecard.agents.claude.invocation).toBeNull();
+      expect(scorecard.agents.codex.status).toBe("skipped");
+      expect(scorecard.artifacts.summary).toBe(".smoke/LATEST_SMOKE.md");
+      expect(fs.existsSync(path.join(projectRoot, scorecard.artifacts.summary))).toBe(true);
+      const log = fs.readFileSync(path.join(projectRoot, scorecard.artifacts.logs, "claude.log"), "utf8");
+      expect(log).toContain("Agent invocation: not recorded");
+
+      const status = execFileSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "status"],
+        { cwd: projectRoot, encoding: "utf8", env: { ...process.env, SPICA_EVAL_PROJECT_ROOT: projectRoot } },
+      );
+      expect(status).toContain(scorecard.runId);
+      expect(status).toContain("claude: failed");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("records the attempted invocation when the agent exits unsuccessfully", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-smoke-failed-agent-"));
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "codex"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CODEX_BIN: process.execPath,
+            SPICA_EVAL_CODEX_ARGS: JSON.stringify(["-e", "process.exit(42)", "{{prompt}}"]),
+          },
+        },
+      );
+      expect(result.status, result.stderr).toBe(1);
+      const smokeDirectory = path.join(projectRoot, ".smoke");
+      const scorecardName = fs.readdirSync(smokeDirectory).find((entry) => entry.endsWith(".json"));
+      expect(scorecardName).toBeDefined();
+      const scorecard = JSON.parse(fs.readFileSync(path.join(smokeDirectory, scorecardName!), "utf8"));
+      expect(scorecard.agents.codex.status).toBe("failed");
+      expect(scorecard.agents.codex.invocation.command).toBe(process.execPath);
+      expect(scorecard.agents.codex.invocation.args.slice(0, 2)).toEqual(["-e", "process.exit(42)"]);
+      expect(scorecard.agents.codex.invocation.args[2]).toContain("Draw a C4 system context diagram");
+      const log = fs.readFileSync(path.join(projectRoot, scorecard.artifacts.logs, "codex.log"), "utf8");
+      expect(log).toContain('"process.exit(42)"');
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("runs detached smoke jobs and makes their completion inspectable", async () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-smoke-bg-"));
+
+    try {
+      const start = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "claude", "--bg"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: "spica-smoke-cli-that-does-not-exist",
+          },
+        },
+      );
+      expect(start.status, start.stderr).toBe(0);
+      const runId = start.stdout.match(/Started smoke run ([A-Za-z0-9-]+)/)?.[1];
+      expect(runId).toBeDefined();
+
+      const statePath = path.join(
+        projectRoot,
+        ".smoke",
+        "runs",
+        runId!,
+        "status.json",
+      );
+      let state;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        if (fs.existsSync(statePath)) {
+          state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+          if (state.status === "completed" || state.status === "failed") break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      expect(state?.status).toBe("completed");
+      const status = execFileSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "status", "--run-id", runId!],
+        { cwd: projectRoot, encoding: "utf8", env: { ...process.env, SPICA_EVAL_PROJECT_ROOT: projectRoot } },
+      );
+      expect(status).toContain(`${runId}: completed (FAIL)`);
+      expect(fs.existsSync(path.join(projectRoot, ".smoke", "LATEST_SMOKE.md"))).toBe(true);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
 });

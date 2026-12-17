@@ -9,3 +9,4 @@ releases/
 *.tgz
 .kiro/
 /packages/eval/.spica-eval/
+.smoke/runs/
