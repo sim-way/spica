@@ -52,7 +52,7 @@ In WSL, install the resulting tarball (adjust the `/mnt/...` path if your
 checkout is elsewhere):
 
 ```bash
-npm install --prefix "$HOME/.local" --global --omit=optional /mnt/f/workspace/spica/packages/eval/simway-spica-eval-0.1.0.tgz
+npm install --prefix "$HOME/.local" --global --omit=optional /mnt/f/workspace/spica/packages/eval/simway-spica-eval-0.0.0.tgz
 cd /path/to/project
 "$HOME/.local/bin/spica-eval" skill --agent claude
 ```
@@ -234,7 +234,7 @@ Then, in WSL:
 
 ```bash
 npm install --prefix "$HOME/.local" --global --omit=optional \
-  /mnt/f/workspace/spica/packages/eval/simway-spica-eval-0.1.0.tgz
+  /mnt/f/workspace/spica/packages/eval/simway-spica-eval-0.0.0.tgz
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
