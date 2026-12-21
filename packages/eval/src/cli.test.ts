@@ -307,7 +307,7 @@ describe("spica-eval smoke runner", () => {
     const fakeAgent = [
       "const fs = require('node:fs');",
       "const path = require('node:path');",
-      "const output = process.env.SPICA_OUTPUT_DIR;",
+      "const output = process.env.SPICA_EVAL_SKILL_OUTPUT;",
       "fs.mkdirSync(path.join(output, 'docs', 'diagrams'), { recursive: true });",
       `fs.writeFileSync(path.join(output, 'Library.adm.json'), ${JSON.stringify(admText)});`,
       `fs.writeFileSync(path.join(output, 'docs', 'diagrams', 'system-context.mmd'), ${JSON.stringify(diagram)});`,
