@@ -1,6 +1,6 @@
 {
   "name": "spica",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha",
   "private": true,
   "description": "Spica: The Open Meta-Specification & Multi-Lens Studio for Spec-Driven Development",
   "type": "module",
