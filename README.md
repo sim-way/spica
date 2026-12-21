@@ -109,25 +109,6 @@ files written directly by agents are unaffected.
 
 ---
 
-### 🧪 AX Evaluation: Benchmarking AI Agent Capabilities (for developers)
-
-Spica includes a separate **AX (Agent eXperience) evaluation package** that
-uses Promptfoo to run coding agents against domain-modeling scenarios and score
-their outputs in a concrete project. The directory from which the eval is run
-is the target: agents inspect and work directly in it, so they may change
-project files. From the Spica repository root, this command evaluates Spica
-itself. Agent runs call the configured LLM and may execute commands; run them
-only with trusted agent CLIs and credentials.
-
-```bash
-pnpm --filter @simway/spica-eval eval
-```
-
-The evaluation package is for Spica contributors and agent/tool developers,
-not part of the usual modeling workflow. Its unit tests use local fixtures and
-never make LLM calls. See `packages/eval/README.md` for supported agent CLIs,
-configuration, and execution-safety details.
-
 ---
 
 ### 🤖 Supported AI Coding Agents
