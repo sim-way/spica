@@ -55,15 +55,15 @@ technology-agnostic projections.
 **Option 1: Standalone Zero-Runtime Binary (No Node.js required)**
 
 ```bash
-# macOS & Linux
+# macOS and Linux
 curl -fsSL https://spica.simway.io/install.sh | sh
 
-# Homebrew (macOS & Linux)
+# macOS and Linux with Homebrew
 brew install sim-way/tap/spica
 ```
 
 ```powershell
-# Windows (PowerShell)
+# Windows
 irm https://spica.simway.io/install.ps1 | iex
 ```
 
