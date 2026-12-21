@@ -150,6 +150,11 @@ function main() {
     process.exit(1);
   }
 
+  const { version } = JSON.parse(fs.readFileSync(path.join(coreDir, "package.json"), "utf-8"));
+  if (typeof version !== "string" || !version) {
+    throw new Error("Invalid package version in packages/core/package.json");
+  }
+
   fs.mkdirSync(outDir, { recursive: true });
   const checksumLines = [];
 
@@ -162,6 +167,7 @@ function main() {
       entrypoint,
       "--compile",
       `--define=__SPICA_BUILD_TIMESTAMP__=${JSON.stringify(new Date().toISOString())}`,
+      `--define=__SPICA_VERSION__=${JSON.stringify(version)}`,
       `--target=${target.bunTarget}`,
       "--outfile",
       outFile,

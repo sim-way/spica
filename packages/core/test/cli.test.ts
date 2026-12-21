@@ -6,6 +6,7 @@ import { runCli } from "../src/cli.js";
 
 const FIXTURE_PATH = path.resolve(__dirname, "fixtures", "canonical-library.adm.json");
 const TMP_DIR = path.resolve(__dirname, ".tmp-cli");
+const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf-8"));
 
 describe("Spica CLI (runCli)", () => {
   beforeEach(() => {
@@ -25,8 +26,23 @@ describe("Spica CLI (runCli)", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const code = runCli(["--version"]);
     expect(code).toBe(0);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/^@simway\/spica v\S+$/));
+    expect(logSpy).toHaveBeenCalledWith(`@simway/spica v${version}`);
     logSpy.mockRestore();
+  });
+
+  it("uses the embedded version for standalone binaries", async () => {
+    vi.stubGlobal("__SPICA_VERSION__", "1.2.3-test");
+    vi.resetModules();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const { runCli: runBuiltCli } = await import("../src/cli.js");
+      expect(runBuiltCli(["--version"])).toBe(0);
+      expect(logSpy).toHaveBeenCalledWith("@simway/spica v1.2.3-test");
+    } finally {
+      logSpy.mockRestore();
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it("reports when a source run has no build timestamp", () => {
@@ -306,6 +322,7 @@ describe("Spica CLI (runCli)", () => {
     const output = logSpy.mock.calls.map((c) => c.join(" ")).join("\n");
     logSpy.mockRestore();
 
+    expect(output).toContain(`Spica CLI 🌟 v${version}`);
     expect(code).toBe(0);
     expect(output).toContain("init [dir]");
     expect(output).toContain("--ide <claude|codex|vscode|copilot|cursor|all>");

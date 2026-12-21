@@ -39,7 +39,19 @@ import {
   type SkillScope,
 } from "./skillInstaller.js";
 
-const VERSION = "0.0.14";
+declare const __SPICA_VERSION__: string;
+
+function packageVersion(): string {
+  if (typeof __SPICA_VERSION__ !== "undefined") return __SPICA_VERSION__;
+  const manifest: unknown = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf-8"));
+  if (typeof manifest !== "object" || manifest === null || !("version" in manifest) ||
+      typeof manifest.version !== "string" || !manifest.version) {
+    throw new Error("Invalid package version in package.json");
+  }
+  return manifest.version;
+}
+
+const VERSION = packageVersion();
 
 function printHelp() {
   console.log(`
