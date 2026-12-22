@@ -1,6 +1,6 @@
 {
   "name": "@simway/spica-studio",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Reusable React UI package for Spica Studio",
   "type": "module",
   "main": "./dist/index.js",
