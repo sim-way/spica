@@ -7,8 +7,7 @@ import {
   validateAdm,
   type AstRoot
 } from "@simway/spica";
-import { CANONICAL_LIBRARY_MODEL } from "../sampleModel";
-import { buildDriftModel } from "../lib/drift";
+import { buildDriftModel, CANONICAL_LIBRARY_MODEL } from "@simway/spica-studio";
 
 describe("Spica Studio — canonical model", () => {
   it("validates the Canonical Public Library ADM with zero errors", () => {
