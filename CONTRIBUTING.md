@@ -14,6 +14,8 @@ Spica is organized as a lightweight `pnpm` monorepo:
 spica/
 ├── packages/
 │   ├── core/              # @simway/spica: Open ADM Zod schema, validator, CLI, and projectors
+│   ├── eval/              # @simway/spica-eval: Agent evaluation CLI
+│   ├── studio/            # @simway/spica-studio: Reusable React UI
 │   └── mcp/               # @simway/spica-mcp: Model Context Protocol server (Planned / TBD)
 ├── apps/
 │   └── web/               # Spica Studio: Interactive web canvas (Vite + React + Mermaid)
@@ -99,6 +101,38 @@ The evaluation package is for Spica contributors and agent/tool developers,
 not part of the usual modeling workflow. Its unit tests use local fixtures and
 never make LLM calls. See `packages/eval/README.md` for supported agent CLIs,
 configuration, and execution-safety details.
+
+---
+
+## Package Versioning and Releases
+
+The three publishable npm packages, `@simway/spica`, `@simway/spica-studio`,
+and `@simway/spica-eval`, have independent versions. A change to one package
+does not automatically require a version bump or publication of the others.
+The root workspace and `apps/web` are private and are not npm packages to
+publish.
+
+- Version each package according to its own public API and
+  [Semantic Versioning](https://semver.org/): patch for compatible fixes,
+  minor for compatible functionality, and major for breaking changes. While a
+  package is at `0.x`, use a minor bump for breaking changes and a patch bump
+  for compatible changes. Use prerelease identifiers for prereleases.
+- When a release requires a new core version, publish `@simway/spica` first.
+  Update and release a dependent package when its code or declared
+  compatibility needs to change; do not bump it solely to match core's version.
+  Studio declares core as a peer dependency, so update its peer range when its
+  supported core versions change. Eval uses a `workspace:*` runtime dependency:
+  use pnpm to pack or publish it so the workspace reference is rewritten to a
+  registry version, and inspect the packed manifest before publishing.
+- Use `v<version>` tags for core releases; this pattern triggers the existing
+  binary release workflow. The tag version must match the core manifest.
+  Use `studio-v<version>` and `eval-v<version>` for the other packages so their
+  tags do not trigger the core binary workflow.
+- The existing release workflow builds GitHub binary release assets and may
+  update Homebrew; it does **not** publish npm packages. Package publishing
+  remains a separate manual step. Before publishing, run the workspace
+  typecheck, tests, and build, and verify each package's version, dependency
+  ranges, and packed contents.
 
 ---
 
