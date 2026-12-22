@@ -3,13 +3,14 @@ import { LENS_TABS, type LensTab } from "../tabs";
 
 interface WorkspaceHeaderProps {
   model: AstRoot;
-  activeTab: LensTab;
-  onTabChange: (tab: LensTab) => void;
+  activeTab: string;
+  onTabChange: (tab: LensTab | string) => void;
   selectedAggregate: string;
   onAggregateChange: (name: string) => void;
   errorCount: number;
   warningCount: number;
   onOpenDiagnostics: () => void;
+  customTabs?: Array<{ id: string; label: string }>;
 }
 
 export function WorkspaceHeader({
@@ -20,7 +21,8 @@ export function WorkspaceHeader({
   onAggregateChange,
   errorCount,
   warningCount,
-  onOpenDiagnostics
+  onOpenDiagnostics,
+  customTabs = []
 }: WorkspaceHeaderProps) {
   const clean = errorCount === 0;
 
@@ -48,7 +50,7 @@ export function WorkspaceHeader({
       </div>
 
       <nav className="studio-tabs" aria-label="Workspace lenses">
-        {LENS_TABS.map((tab) => {
+        {[...LENS_TABS, ...customTabs].map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <button

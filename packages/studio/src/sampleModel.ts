@@ -1,4 +1,6 @@
-{
+import { validateAdm, type AstRoot } from "@simway/spica";
+
+const model = {
   "domainName": "PublicLibraryCirculation",
   "systemName": "Public Library System",
   "systemDescription": "Manages book catalog, patron circulation, active holds, and overdue fines.",
@@ -185,4 +187,11 @@
       ]
     }
   ]
+} as unknown as AstRoot;
+const result = validateAdm(model);
+if (!result.valid || !result.model) {
+  throw new Error("Invalid canonical library model: " + JSON.stringify(result.errors));
 }
+
+export const CANONICAL_LIBRARY_MODEL: AstRoot = result.model;
+
