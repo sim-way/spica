@@ -21,6 +21,7 @@
   "scripts": {
     "build": "vite build && tsc -p tsconfig.types.json",
     "prepublishOnly": "pnpm build",
+    "pretypecheck": "pnpm --filter @simway/spica build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
