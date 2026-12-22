@@ -13,3 +13,6 @@ import { SpicaStudio } from "@simway/spica-studio";
   diagnostics
 />
 ```
+
+Publishing builds with `NODE_ENV=production` and checks the bundle for JSX
+development runtime calls. Regular builds retain the caller's environment.

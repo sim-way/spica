@@ -44,7 +44,8 @@ export function ingestSharedModel(shareUrl: string): AstRoot | null {
     const encoded =
       url.searchParams.get("model") ??
       url.searchParams.get("adm") ??
-      url.hash.replace(/^#(?:adm=|model=)?/, "");
+      url.searchParams.get("spec") ??
+      url.hash.replace(/^#(?:adm=|model=|spec=)?/, "");
     if (!encoded) return null;
     const decoded = encoded.startsWith("{")
       ? encoded

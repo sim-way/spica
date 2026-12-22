@@ -1,6 +1,6 @@
 {
   "name": "@simway/spica-studio",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "Reusable React UI package for Spica Studio",
   "type": "module",
   "main": "./dist/index.js",
@@ -20,7 +20,8 @@
   ],
   "scripts": {
     "build": "vite build && tsc -p tsconfig.types.json",
-    "prepublishOnly": "pnpm build",
+    "check:bundle": "node scripts/check-studio-bundle.mjs",
+    "prepublishOnly": "node scripts/prepare-publish.mjs",
     "pretypecheck": "pnpm --filter @simway/spica build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
