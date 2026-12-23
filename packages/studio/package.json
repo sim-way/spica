@@ -1,6 +1,6 @@
 {
   "name": "@simway/spica-studio",
-  "version": "0.0.3",
+  "version": "0.0.18-alpha",
   "description": "Reusable React UI package for Spica Studio",
   "type": "module",
   "main": "./dist/index.js",
@@ -30,7 +30,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@simway/spica": ">=0.0.17-alpha",
+    "@simway/spica": ">=0.0.18-alpha",
     "mermaid": ">=11",
     "react": ">=18",
     "react-dom": ">=18"
