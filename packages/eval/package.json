@@ -1,6 +1,6 @@
 {
   "name": "@simway/spica-eval",
-  "version": "0.0.18-alpha",
+  "version": "0.0.0",
   "bin": {
     "spica-eval": "./bin/spica-eval.mjs"
   },
