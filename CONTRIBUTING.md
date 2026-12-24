@@ -130,11 +130,12 @@ publish.
   binary release workflow. The tag version must match the core manifest.
   Use `studio-v<version>` and `eval-v<version>` for the other packages so their
   tags do not trigger the core binary workflow.
-- The existing release workflow builds GitHub binary release assets and may
-  update Homebrew; it does **not** publish npm packages. Package publishing
-  remains a separate manual step. Before publishing, run the workspace
-  typecheck, tests, and build, and verify each package's version, dependency
-  ranges, and packed contents.
+- Core release tags trigger npm publication and GitHub binary release assets.
+  Prereleases use the first prerelease identifier as their npm dist-tag (for
+  example, `alpha`); stable releases use `latest` and may update Homebrew.
+  Studio and eval publication remains manual. Before publishing, run the
+  workspace typecheck, tests, and build, and verify each package's version,
+  dependency ranges, and packed contents.
 
 ---
 
