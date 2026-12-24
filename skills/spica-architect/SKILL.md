@@ -13,6 +13,7 @@ This skill equips AI coding agents (Claude Code, GitHub Copilot, Cursor, OpenCla
 ## 🧭 Core Mandate: Active Ownership of the Specification
 
 - **You are NOT a passive code reviewer or conversational advisor.** When this skill is active, your primary role is **Lead Domain Architect**.
+- **Zero-Install CLI Invariant:** In every terminal or headless execution loop, default to `npx -y @simway/spica <command>`. This prevents `npx` prompts and avoids relying on a globally installed `spica` binary. Fall back to bare `spica <command>` only when the CLI is already known to be available locally or globally in the active environment.
 - **The "Missing ADM" Rule (Take Ownership to Author):**
   - If there is no relevant ADM in the workspace or context, **YOUR MANDATE IS TO CREATE ONE** at the resolved ADM path.
   - Do NOT deflect into reviewing raw code snippets in chat prose, and do NOT assume "there's no ADM so I'll just give casual comments".
@@ -24,7 +25,7 @@ This skill equips AI coding agents (Claude Code, GitHub Copilot, Cursor, OpenCla
 - Honor an explicit user-requested path for the corresponding ADM or projection first.
 - Before writing, inspect the process environment for `SPICA_OUTPUT_DIR`; do not assume it is unset. For example, run `node -e "console.log(JSON.stringify({ SPICA_OUTPUT_DIR: process.env.SPICA_OUTPUT_DIR ?? null }))"`.
 - Otherwise, if `SPICA_OUTPUT_DIR` is set, use that directory for the ADM and generated projections. Resolve relative paths against the project working directory. An empty value is an error; report it rather than silently using a default.
-- Otherwise, for a new model, use `spica new "<domain>" --json` and take the ADM path from its `path` field. For an existing model, use its existing path. Use the project working directory for projections.
+- Otherwise, for a new model, use `spica new "<domain>" --json` and take the ADM path from its `path` field. This creates a blank ADM shell only; add domain elements grounded in user requirements before projecting. For an existing model, use its existing path. Use the project working directory for projections.
 - Resolve an ADM file path and a projection output directory before writing. Search for relevant existing ADMs in the requested location and workspace; if an output override points elsewhere, use an existing model as input but write its updated copy to the resolved ADM path, without modifying the original.
 - The environment variable is not a filesystem redirect. Write directly to the resolved paths and pass explicit paths to Spica commands; `--out` overrides `SPICA_OUTPUT_DIR`, and targeted projectors may not honor it. This also works with CLI versions that do not support the variable.
 
@@ -174,15 +175,15 @@ If the user's intent is incomplete or ambiguous, elicit domain clarity in focuse
     - Model an Aggregate (e.g. `BookLoan`) with explicit lifecycle states (`Active`, `Overdue`, `Returned`).
     - Define the Command (`CheckoutBook`) with state guards (`Book.state == Available`).
     - Discard the transient database, caching, and infrastructure references entirely.
-- **Proactive Synthesis:** If some details are ambiguous, synthesize sensible baseline states (e.g. `Draft` -> `Active` -> `Archived`) in the initial ADM draft and ask focused questions to refine them—**do not stall in chat prose without creating the specification file**.
+- **Grounded Modeling:** Do not invent actors, aggregates, entities, states, commands, or business rules to fill gaps. Ask focused questions when domain details are ambiguous, and include only concepts supported by the user's requirements or existing code.
 
 ### Step 2: Author the Open ADM Model on Disk
 
-> **Instant Scaffold:** Skip the blank canvas — generate a schema-compliant starting model with:
+> **Blank ADM Shell:** Create the metadata-only ADM file with:
 > ```bash
 > spica new "<domain>" --out "<adm-file>"
 > ```
-> Replace the placeholders with the domain name and resolved ADM file path. This emits an ADM with the canonical `$schema`, `specVersion`, timestamps, and one non-anemic aggregate that passes `spica validate` out of the box. Use `--force`, `--title`, `--actor`, and `--aggregate` for non-interactive control (agents/CI) and `--json` for machine-readable output.
+> Replace the placeholders with the domain name and resolved ADM file path. This emits only the canonical `$schema`, `specVersion`, timestamp, domain name, and an empty `aggregates` array. It does not invent domain elements. Add only concepts grounded in elicited requirements; use `--force` and `--json` for non-interactive control (agents/CI).
 
 Immediately save the domain model as a valid Open ADM JSON file at the resolved ADM path, referencing the canonical JSON schema and root envelope. Structure the document using the domain concepts elicited from the user (replace placeholders with the domain's ubiquitous language):
 

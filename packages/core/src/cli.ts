@@ -64,7 +64,7 @@ Usage:
 Commands:
   init [dir]                   Bootstrap IDE tooling (CLAUDE.md, CODEX.md, Cursor rules, .vscode/settings.json, Copilot)
   skill install [options]      Install spica-architect skill into local or global AI agent runtimes
-  new [domain]                 Scaffold a schema-compliant Open ADM model into .spica/ (1 non-anemic aggregate)
+  new [domain]                 Create a blank Open ADM shell in .spica/
   validate <file>              Validate an Open ADM model for invariant soundness
   spec                         Print an offline summary of the Open ADM metamodel
   explain <topic>              Inspect a spec topic (e.g. aggregates, createdAt, commands)
@@ -78,14 +78,13 @@ Commands:
 
 Options:
   --out, -o <path>             Specify output directory or file path
+  --title <string>             Set system title for "new" (default: "<Domain> System")
+  --actor <string>             Set primary actor for "new" (omitted by default)
   --ide <claude|codex|vscode|copilot|cursor|all>  Select environments for "init" (default: all)
   --agent <claude|cursor|openclaw|codex|copilot|all>  Select agent runtime for "skill install" (default: auto-detect)
   --global, -g                 Install skill into user home directory (default for "skill install")
   --local, -l                  Install skill into current project directory (for "skill install")
   --force, -f                  Overwrite existing files (for "init", "new", and "skill install")
-  --title <string>             Set system title for "new" (default: "<Domain> System")
-  --actor <string>             Set primary actor for "new" (default: "Admin")
-  --aggregate <string>         Set aggregate root name for "new" (default: domain name)
   --json                       Output machine-readable JSON (useful for AI agents & CI)
   --version, -v                Print Spica CLI version
   --build-timestamp            Print the build timestamp in UTC (development)
@@ -100,7 +99,6 @@ Examples:
   npx -y @simway/spica skill install
   npx -y @simway/spica skill install --agent claude --local --force
   npx -y @simway/spica new OrderFulfillment
-  npx -y @simway/spica new billing --actor Admin --title "Billing System" --aggregate Invoice
   npx -y @simway/spica new order-fulfillment --out specs/ --force --json
   npx -y @simway/spica validate domain.adm.json
   npx -y @simway/spica spec
@@ -454,7 +452,7 @@ function discoverAdmFile(): AdmDiscovery {
     return { file: rootMatches[0] };
   }
 
-  return { error: `No .adm.json file found. Run "spica new <domain>" to scaffold one, or pass an explicit <file> argument.` };
+  return { error: `No .adm.json file found. Run "spica new <domain>" to create a blank ADM file, or pass an explicit <file> argument.` };
 }
 
 /**
@@ -618,109 +616,51 @@ export function toPascalCase(input: string): string {
   return words.join("") || "Domain";
 }
 
-export interface ScaffoldOptions {
+export interface BlankAdmOptions {
   /** Raw domain identifier (e.g. "order-fulfillment", "OrderFulfillment"). */
   domain: string;
-  /** Human-readable system title (defaults to "<Domain> System"). */
+  /** System title (defaults to "<Domain> System"). */
   title?: string;
-  /** Primary external actor persona (defaults to "Admin"). */
+  /** Primary actor name (defaults to "Admin"). */
   actor?: string;
-  /** Aggregate root name (defaults to the PascalCase domain name). */
-  aggregate?: string;
-  /** Attribution author (defaults to "Spica Architect"). */
-  author?: string;
   /** ISO-8601 UTC creation timestamp (defaults to now). */
   createdAt?: string;
 }
 
 /**
- * Deterministically build a schema-compliant, non-anemic Open ADM scaffold.
- * Guaranteed to pass `validateAdm` green out of the box: one aggregate with a
- * declared lifecycle (states), a root entity carrying an explicit `$id`, and a
- * creation + transition command set whose `requiredState`/`targetState` are all
- * grounded in the declared states.
+ * Build a schema-valid Open ADM envelope without inventing domain concepts.
  */
-export function buildScaffoldModel(opts: ScaffoldOptions): AstRoot {
+export function buildBlankAdmModel(opts: BlankAdmOptions): AstRoot {
   const domainName = toPascalCase(opts.domain);
-  const aggregateName = opts.aggregate ? toPascalCase(opts.aggregate) : domainName;
-  const actor = opts.actor || "Admin";
-  const author = opts.author || "Spica Architect";
-  const systemName = opts.title || `${domainName} System`;
   const createdAt = opts.createdAt || new Date().toISOString();
 
-  const model: AstRoot = {
+  return {
     $schema: "https://spica.simway.io/schema/adm.json",
     specVersion: "0.0.0",
-    author,
     createdAt,
     domainName,
-    systemName,
-    systemDescription: `Manages ${domainName} operations and lifecycle.`,
-    actors: [
-      { name: actor, description: `Primary actor interacting with the ${domainName} domain.` },
-    ],
-    aggregates: [
-      {
-        name: aggregateName,
-        rootEntity: aggregateName,
-        states: ["Created", "Active", "Archived"],
-        entities: [
-          {
-            name: aggregateName,
-            fields: [
-              { name: "$id", type: "string", required: true },
-              { name: "name", type: "string", required: true },
-            ],
-          },
-        ],
-        commands: [
-          {
-            name: `Create${aggregateName}`,
-            actor,
-            isCreation: true,
-            requiredState: "",
-            targetState: "Created",
-            parameters: [{ name: "name", type: "string", required: true }],
-          },
-          {
-            name: `Activate${aggregateName}`,
-            actor,
-            requiredState: "Created",
-            targetState: "Active",
-          },
-          {
-            name: `Archive${aggregateName}`,
-            actor,
-            requiredState: "Active",
-            targetState: "Archived",
-          },
-        ],
-      },
-    ],
+    systemName: opts.title ?? `${domainName} System`,
+    ...(opts.actor ? { actors: [{ name: opts.actor }] } : {}),
+    aggregates: [],
   };
-
-  return model;
 }
 
 interface NewArgs {
   domain?: string;
   out?: string;
-  force: boolean;
   title?: string;
   actor?: string;
-  aggregate?: string;
+  force: boolean;
   json: boolean;
 }
 
 function parseNewArgs(args: string[]): { opts: NewArgs; error?: string } {
   const opts: NewArgs = { force: false, json: false };
-  type ValueFlagKey = "out" | "title" | "actor" | "aggregate";
-  const valueFlags: Record<string, ValueFlagKey> = {
+  const valueFlags: Record<string, "out" | "title" | "actor"> = {
     "--out": "out",
     "-o": "out",
     "--title": "title",
     "--actor": "actor",
-    "--aggregate": "aggregate",
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -750,6 +690,9 @@ function parseNewArgs(args: string[]): { opts: NewArgs; error?: string } {
         }
         i++;
       }
+      if (!value.trim()) {
+        return { opts, error: `${key} requires a non-empty value.` };
+      }
       opts[mapped] = value;
       continue;
     }
@@ -776,7 +719,7 @@ function resolveNewOutputPath(out: string | undefined, domainName: string): stri
   return path.join(resolved, defaultFile);
 }
 
-function writeScaffold(target: string, model: AstRoot, force: boolean, json: boolean): number {
+function writeBlankAdm(target: string, model: AstRoot, force: boolean, json: boolean): number {
   if (fs.existsSync(target) && !force) {
     console.error(`Error: Output file already exists at "${target}". Pass --force to overwrite.`);
     return 1;
@@ -786,25 +729,22 @@ function writeScaffold(target: string, model: AstRoot, force: boolean, json: boo
   fs.writeFileSync(target, JSON.stringify(model, null, 2) + "\n", "utf-8");
 
   const validation = validateAdm(model);
-  const aggregate = model.aggregates[0];
-
   if (json) {
     console.log(JSON.stringify({
       domain: model.domainName,
       path: target,
       aggregates: model.aggregates.length,
-      states: aggregate?.states ?? [],
-      commands: aggregate?.commands?.length ?? 0,
       validated: validation.valid,
     }, null, 2));
     return validation.valid ? 0 : 1;
   }
 
-  console.log(`\n🌟 Scaffolded Open ADM model: ${target}`);
+  console.log(`\n🌟 Created blank Open ADM shell: ${target}`);
   console.log(`   Domain: "${model.domainName}"`);
-  console.log(`   Aggregate: ${aggregate?.name ?? "—"} (${aggregate?.states.length ?? 0} states, ${aggregate?.commands?.length ?? 0} commands)`);
-  console.log(`   Validation: ${validation.valid ? "✅ green" : "❌ failed"}`);
+  console.log(`   Domain elements: none`);
+  console.log(`   Schema validation: ${validation.valid ? "✅ green" : "❌ failed"}`);
   console.log(`\nNext steps:`);
+  console.log(`   Add domain elements based on your requirements.`);
   console.log(`   npx -y @simway/spica build`);
   console.log(`   npx -y @simway/spica validate ${target}`);
   console.log(`   npx -y @simway/spica share ${target}\n`);
@@ -821,21 +761,15 @@ async function runNewInteractive(): Promise<number> {
     }
     const domainName = toPascalCase(domainRaw);
 
-    const title = (await rl.question(`System title (default "${domainName} System"): `)).trim();
-    const actor = (await rl.question(`Primary actor (default "Admin"): `)).trim();
-    const aggregate = (await rl.question(`Aggregate name (default "${domainName}"): `)).trim();
     const defaultPath = resolveNewOutputPath(undefined, domainName);
     const out = (await rl.question(`Output path (default "${defaultPath}"): `)).trim();
 
-    const model = buildScaffoldModel({
+    const model = buildBlankAdmModel({
       domain: domainRaw,
-      title: title || undefined,
-      actor: actor || undefined,
-      aggregate: aggregate || undefined,
     });
 
     const target = resolveNewOutputPath(out || undefined, domainName);
-    return writeScaffold(target, model, false, false);
+    return writeBlankAdm(target, model, false, false);
   } finally {
     rl.close();
   }
@@ -853,20 +787,19 @@ function runNew(args: string[]): number | Promise<number> {
       return runNewInteractive();
     }
     console.error(`Error: Missing <domain> argument for "new".`);
-    console.error(`Usage: spica new <domain> [--out <path>] [--force] [--title <string>] [--actor <string>] [--aggregate <string>] [--json]`);
-    console.error(`Tip: run "spica new" in an interactive terminal for the scaffolding wizard.`);
+    console.error(`Usage: spica new <domain> [--title <string>] [--actor <string>] [--out <path>] [--force] [--json]`);
+    console.error(`Tip: run "spica new" in an interactive terminal to create a blank ADM shell.`);
     return 1;
   }
 
-  const model = buildScaffoldModel({
+  const model = buildBlankAdmModel({
     domain: opts.domain,
     title: opts.title,
     actor: opts.actor,
-    aggregate: opts.aggregate,
   });
 
   const target = resolveNewOutputPath(opts.out, toPascalCase(opts.domain));
-  return writeScaffold(target, model, opts.force, opts.json);
+  return writeBlankAdm(target, model, opts.force, opts.json);
 }
 
 export function runCli(args: string[]): number | Promise<number> {

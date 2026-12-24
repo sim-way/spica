@@ -9,7 +9,7 @@ const ARTIFACT_LOCATION_INSTRUCTIONS = `## Resolve Artifact Locations
 
 - Honor explicit user-requested paths first. Before writing, inspect \`SPICA_OUTPUT_DIR\`; do not assume it is unset. For example, run \`node -e "console.log(JSON.stringify({ SPICA_OUTPUT_DIR: process.env.SPICA_OUTPUT_DIR ?? null }))"\`.
 - If set, use this directory for the ADM and projections; resolve relative paths against the project working directory. An empty value is an error. When using an existing model from elsewhere, write an updated copy to the configured directory without modifying the original.
-- Otherwise, use an existing model's path; for a new model, run \`npx -y @simway/spica new "<domain>" --json\` and use the returned \`path\`. Use the project working directory for projections.
+- Otherwise, use an existing model's path; for a new model, run \`npx -y @simway/spica new "<domain>" --json\` and use the returned \`path\`. This creates a blank ADM shell only; add domain concepts grounded in user requirements before projecting.
 - Replace \`<adm-file>\` and \`<projection-dir>\` in commands with the resolved paths. Write directly to those paths: the environment variable does not redirect file writes, and explicit output options override it.
 `;
 
@@ -66,7 +66,7 @@ Every Open ADM document opens with a root envelope carrying spec metadata. Headl
      npx -y @simway/spica validate "<adm-file>"
      \`\`\`
    - If invariant violations are reported, resolve them before generating code or specs.
-   - Tip: scaffold a compliant model instantly with \`npx -y @simway/spica new "<domain>" --json\` (returns the model path, with $schema, specVersion, timestamps, and one non-anemic aggregate; add --out, --force, --title, --actor, and --aggregate for non-interactive agent/CI control).
+   - Tip: create a blank ADM shell with \`npx -y @simway/spica new "<domain>" --json\` (returns the model path and neutral metadata; add domain elements from the user's requirements before projecting; use --out and --force for non-interactive agent/CI control).
 
 3. **Project Turnkey Specs & Lenses:**
    - To validate and project all lenses atomically (OpenAPI, Kiro, C4, Domain Map, Class, State Machine, DDD Canvas):
@@ -142,7 +142,7 @@ Every Open ADM document opens with a root envelope carrying spec metadata. Headl
      npx -y @simway/spica validate "<adm-file>"
      \`\`\`
    - If invariant violations are reported, resolve them before writing any code.
-   - Tip: scaffold a compliant model instantly with \`npx -y @simway/spica new "<domain>" --json\` (returns the model path, with $schema, specVersion, timestamps, and one non-anemic aggregate; add --out, --force, --title, --actor, and --aggregate for non-interactive agent/CI control).
+   - Tip: create a blank ADM shell with \`npx -y @simway/spica new "<domain>" --json\` (returns the model path and neutral metadata; add domain elements from the user's requirements before projecting; use --out and --force for non-interactive agent/CI control).
 
 3. **Project Turnkey Specs & Lenses for Test-Driven Implementation:**
    - Validate and project all lenses atomically:

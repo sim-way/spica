@@ -1,6 +1,6 @@
 {
   "name": "@simway/spica",
-  "version": "0.0.18-alpha",
+  "version": "0.1.0-alpha",
   "description": "Canonical TypeScript/Zod Open ADM schema, invariant validator, multi-lens specification and diagram projectors, and DDD Crew markdown parser for Spica",
   "engines": {
     "node": ">=20"
@@ -22,13 +22,21 @@
   },
   "files": [
     "dist",
+    "!dist/eval",
+    "!dist/eval/**",
+    "!dist/__benchmarks__",
+    "!dist/__benchmarks__/**",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/*.test.js.map",
+    "!dist/**/*.test.d.ts.map",
     "schemas",
     "LICENSE",
     "README.md"
   ],
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/stamp-build.mjs && node scripts/vendor-skill.mjs && node scripts/generate-schema.mjs",
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.json && node scripts/stamp-build.mjs && node scripts/vendor-skill.mjs && node scripts/generate-schema.mjs",
     "prepack": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"

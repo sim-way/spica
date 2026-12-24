@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import path from "node:path";
 import fs from "node:fs";
-import { runCli, buildScaffoldModel, toPascalCase } from "../src/cli.js";
+import { runCli, buildBlankAdmModel, toPascalCase } from "../src/cli.js";
 import { validateAdm } from "../src/admValidator.js";
 
 const TMP_DIR = path.resolve(__dirname, ".tmp-scaffold");
 
-describe("spica new (scaffold)", () => {
+describe("spica new (blank ADM)", () => {
   beforeEach(() => {
     fs.mkdirSync(TMP_DIR, { recursive: true });
   });
@@ -22,25 +22,22 @@ describe("spica new (scaffold)", () => {
     expect(toPascalCase("billing")).toBe("Billing");
   });
 
-  it("buildScaffoldModel produces a valid, non-anemic model out of the box", () => {
-    const model = buildScaffoldModel({ domain: "order-fulfillment", createdAt: "2026-11-16T00:00:00Z" });
-    expect(model.domainName).toBe("OrderFulfillment");
-    expect(model.$schema).toBe("https://spica.simway.io/schema/adm.json");
-    expect(model.specVersion).toBe("0.0.0");
-    expect(model.createdAt).toBe("2026-11-16T00:00:00Z");
-    expect(model.aggregates).toHaveLength(1);
-
-    const agg = model.aggregates[0];
-    expect(agg.states.length).toBeGreaterThan(0);
-    expect(agg.rootEntity).toBe(agg.name);
-    expect(agg.entities?.find((e) => e.name === agg.rootEntity)).toBeTruthy();
-
+  it("buildBlankAdmModel creates a valid envelope without domain elements", () => {
+    const model = buildBlankAdmModel({ domain: "order-fulfillment", createdAt: "2026-11-16T00:00:00Z" });
+    expect(model).toEqual({
+      $schema: "https://spica.simway.io/schema/adm.json",
+      specVersion: "0.0.0",
+      createdAt: "2026-11-16T00:00:00Z",
+      domainName: "OrderFulfillment",
+      systemName: "OrderFulfillment System",
+      aggregates: [],
+    });
     const result = validateAdm(model);
     expect(result.valid).toBe(true);
     expect(result.errors).toHaveLength(0);
   });
 
-  it("scaffolds a default file under .spica/ in the current working directory", () => {
+  it("creates a blank default file under .spica/ in the current working directory", () => {
     const dir = path.join(TMP_DIR, "cwd");
     fs.mkdirSync(dir, { recursive: true });
     const prev = process.cwd();
@@ -52,6 +49,9 @@ describe("spica new (scaffold)", () => {
       expect(fs.existsSync(file)).toBe(true);
       const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
       expect(parsed.domainName).toBe("OrderFulfillment");
+      expect(parsed.systemName).toBe("OrderFulfillment System");
+      expect(parsed.aggregates).toEqual([]);
+      expect(parsed.actors).toBeUndefined();
       expect(validateAdm(parsed).valid).toBe(true);
     } finally {
       process.chdir(prev);
@@ -97,23 +97,29 @@ describe("spica new (scaffold)", () => {
     expect(parsed.domainName).toBe("Billing");
   });
 
-  it("respects --title, --actor, and --aggregate overrides", () => {
-    const targetFile = path.join(TMP_DIR, "override.adm.json");
+  it("sets the system title and primary actor with --title and --actor", () => {
+    const targetFile = path.join(TMP_DIR, "custom-metadata.adm.json");
     const code = runCli([
-      "new", "order-fulfillment",
-      "--out", targetFile,
-      "--title", "Fulfillment Engine",
-      "--actor", "WarehouseClerk",
-      "--aggregate", "Shipment",
+      "new",
+      "billing",
+      "--title=Billing Platform",
+      "--actor",
+      "Customer",
+      "--out",
+      targetFile,
     ]);
-    expect(code).toBe(0);
 
+    expect(code).toBe(0);
     const parsed = JSON.parse(fs.readFileSync(targetFile, "utf-8"));
-    expect(parsed.systemName).toBe("Fulfillment Engine");
-    expect(parsed.actors[0].name).toBe("WarehouseClerk");
-    expect(parsed.aggregates[0].name).toBe("Shipment");
-    expect(parsed.aggregates[0].rootEntity).toBe("Shipment");
+    expect(parsed.systemName).toBe("Billing Platform");
+    expect(parsed.actors).toEqual([{ name: "Customer" }]);
     expect(validateAdm(parsed).valid).toBe(true);
+  });
+
+  it("rejects missing values for metadata flags and unknown model-element flags", () => {
+    expect(runCli(["new", "billing", "--title"])).toBe(1);
+    expect(runCli(["new", "billing", "--actor="])).toBe(1);
+    expect(runCli(["new", "billing", "--aggregate", "Example"])).toBe(1);
   });
 
   it("guards against overwriting an existing file without --force", () => {
@@ -145,7 +151,10 @@ describe("spica new (scaffold)", () => {
     expect(code).toBe(0);
     const parsed = JSON.parse(output);
     expect(parsed.domain).toBe("Billing");
+    expect(parsed.aggregates).toBe(0);
     expect(parsed.validated).toBe(true);
+    expect(parsed.states).toBeUndefined();
+    expect(parsed.commands).toBeUndefined();
     expect(parsed.path).toBe(targetFile);
     expect(fs.existsSync(targetFile)).toBe(true);
   });

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseChecksums, renderHomebrewFormula } from "../../../scripts/generate-homebrew-formula.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const coreRoot = path.resolve(__dirname, "..");
 
 describe("Homebrew formula generator", () => {
   it("parses checksums.txt and renders a multi-platform Homebrew formula", () => {
@@ -24,5 +30,17 @@ describe("Homebrew formula generator", () => {
   it("throws when a required platform checksum is missing", () => {
     const checksums = parseChecksums(`${"a".repeat(64)}  spica-darwin-arm64.tar.gz`);
     expect(() => renderHomebrewFormula({ version: "0.0.14", checksums })).toThrow(/Missing checksum/);
+  });
+});
+
+describe("Alpha release packaging", () => {
+  it("uses the public alpha version and includes package front matter", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(coreRoot, "package.json"), "utf-8"));
+
+    expect(manifest.name).toBe("@simway/spica");
+    expect(manifest.version).toBe("0.1.0-alpha");
+    expect(manifest.bin.spica).toBe("./dist/cli.js");
+    expect(fs.existsSync(path.join(coreRoot, "README.md"))).toBe(true);
+    expect(fs.existsSync(path.join(coreRoot, "LICENSE"))).toBe(true);
   });
 });

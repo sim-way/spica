@@ -29,6 +29,7 @@ jobs:
         with:
           node-version: 22
           cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -56,6 +57,12 @@ jobs:
           (cd "$tmpdir" && "$OLDPWD/releases/bin/spica-linux-x64" new SmokeTest && "$OLDPWD/releases/bin/spica-linux-x64" validate .spica/SmokeTest.adm.json && "$OLDPWD/releases/bin/spica-linux-x64" skill install --local --agent claude)
           rm -rf "$tmpdir"
 
+      - name: Publish npm package
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm --filter @simway/spica publish --access public --no-git-checks
+
       - name: Determine release version
         id: meta
         run: |
@@ -63,6 +70,11 @@ jobs:
             ver="${{ github.event.inputs.version }}"
           else
             ver="${GITHUB_REF_NAME#v}"
+          fi
+          manifest_version="$(node -p "require('./packages/core/package.json').version")"
+          if [ "$ver" != "$manifest_version" ]; then
+            echo "Release tag version $ver does not match package version $manifest_version" >&2
+            exit 1
           fi
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "tag=v$ver" >> "$GITHUB_OUTPUT"
@@ -81,6 +93,35 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           prerelease: ${{ contains(steps.meta.outputs.version, '-') }}
+          body: |
+            ## npm package
+
+            `@simway/spica@${{ steps.meta.outputs.version }}`
+
+            ## Key capabilities
+
+            - Deterministic blank-ADM initialization with `spica new`
+            - Offline invariant validation with machine-readable `--json` diagnostics
+            - Mermaid and C4 projection lenses
+            - OpenAPI, Kiro, and DDD projection outputs
+            - Shareable visual previews and bundled AI coding-agent skills
+
+            ## Quickstart
+
+            ```bash
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} --version
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} new ECommerce
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} validate .spica/ECommerce.adm.json
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} build .spica/ECommerce.adm.json -o dist/spica
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} share .spica/ECommerce.adm.json
+            npx -y @simway/spica@${{ steps.meta.outputs.version }} skill install --agent claude --local
+            ```
+
+            Visual Studio: https://spica.simway.io
+
+            ## Breaking changes
+
+            No breaking changes.
           files: |
             releases/bin/*.tar.gz
             releases/bin/*.zip

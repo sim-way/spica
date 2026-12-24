@@ -54,9 +54,11 @@ pnpm test
 
 The hidden `.spica/` directory at a project's root is the default location for
 that project's Open ADM source models; it is not a cache or build-output
-directory. For example, `spica new Billing` creates
-`.spica/Billing.adm.json`. Keep the model under version control so its domain
-specification can be reviewed and evolved with the project.
+directory. For example, `spica new Billing` creates the blank
+`.spica/Billing.adm.json` envelope without inventing domain elements. Add the
+project's actual domain model before relying on its projections. Keep the model
+under version control so its domain specification can be reviewed and evolved
+with the project.
 
 `spica build` without a file argument discovers a single `.adm.json` file in
 `.spica/` first. If none is present, it checks the project root. If there are

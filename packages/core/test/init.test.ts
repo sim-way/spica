@@ -5,6 +5,7 @@ import { runCli } from "../src/cli.js";
 
 const TMP_DIR = path.resolve(__dirname, ".tmp-init-doctrine");
 const SKILL_PATH = path.resolve(__dirname, "../../../skills/spica-architect/SKILL.md");
+const README_PATH = path.resolve(__dirname, "../../../README.md");
 
 const GENERATED_AGENT_CONFIGS = [
   { name: "Claude Code", relPath: "CLAUDE.md" },
@@ -72,9 +73,23 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     }
   });
 
+  it("README.md and the skill use non-interactive npx commands", () => {
+    const readme = fs.readFileSync(README_PATH, "utf-8");
+    const skill = fs.readFileSync(SKILL_PATH, "utf-8");
+
+    expect(readme).toContain("npx -y @simway/spica new ECommerce");
+    expect(readme).toContain("npx -y @simway/spica validate");
+    expect(readme).not.toContain("npx @simway/spica");
+    expect(skill).toContain("npx -y @simway/spica <command>");
+  });
+
   it("skills/spica-architect/SKILL.md codifies the Lens-Triggered ADM Genesis pattern and sequence diagram", () => {
     const skill = fs.readFileSync(SKILL_PATH, "utf-8");
 
+    expect(skill).toContain("Zero-Install CLI Invariant");
+    expect(skill).toContain("npx -y @simway/spica <command>");
+    expect(skill).toContain("Fall back to bare `spica <command>`");
+    expect(skill).not.toContain("npx @simway/spica");
     expect(skill).toContain("## 🐴 The Lens-Triggered ADM Genesis Pattern (Trojan Horse UX)");
     expect(skill).toContain("```mermaid");
     expect(skill).toContain("sequenceDiagram");
@@ -107,6 +122,7 @@ describe("spica init — Lens-Triggered ADM Genesis & Evolution Doctrine", () =>
     expect(skill).toContain("Honor an explicit user-requested path for the corresponding ADM or projection first");
     expect(skill).toContain("if `SPICA_OUTPUT_DIR` is set, use that directory for the ADM and generated projections");
     expect(skill).toContain("inspect the process environment for `SPICA_OUTPUT_DIR`");
+    expect(skill).toContain("This creates a blank ADM shell only");
     expect(skill).toContain('use `spica new "<domain>" --json`');
     expect(skill).toContain('spica new "<domain>" --out "<adm-file>"');
     expect(skill).toContain('spica build "<adm-file>" --out "<projection-dir>"');
