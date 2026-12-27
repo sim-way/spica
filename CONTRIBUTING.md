@@ -136,6 +136,11 @@ publish.
   Studio and eval publication remains manual. Before publishing, run the
   workspace typecheck, tests, and build, and verify each package's version,
   dependency ranges, and packed contents.
+- Configure an npm trusted publisher for `@simway/spica` with GitHub
+  organization `sim-way`, repository `spica`, and workflow filename
+  `release.yml`; allow direct publishing. The workflow requests an OIDC token
+  for trusted publishing. If using the `NPM_TOKEN` fallback instead, the token
+  must be permitted to publish without an interactive 2FA prompt.
 
 ---
 

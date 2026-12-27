@@ -38,7 +38,7 @@ describe("Alpha release packaging", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(coreRoot, "package.json"), "utf-8"));
 
     expect(manifest.name).toBe("@simway/spica");
-    expect(manifest.version).toBe("0.1.0-alpha");
+    expect(manifest.version).toBe("0.0.19-alpha");
     expect(manifest.bin.spica).toBe("./dist/cli.js");
     expect(fs.existsSync(path.join(coreRoot, "README.md"))).toBe(true);
     expect(fs.existsSync(path.join(coreRoot, "LICENSE"))).toBe(true);
