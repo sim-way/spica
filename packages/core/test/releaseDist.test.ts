@@ -39,6 +39,11 @@ describe("Alpha release packaging", () => {
 
     expect(manifest.name).toBe("@simway/spica");
     expect(manifest.version).toBe("0.0.19-alpha");
+    expect(manifest.repository).toEqual({
+      type: "git",
+      url: "https://github.com/sim-way/spica.git",
+      directory: "packages/core",
+    });
     expect(manifest.bin.spica).toBe("./dist/cli.js");
     expect(fs.existsSync(path.join(coreRoot, "README.md"))).toBe(true);
     expect(fs.existsSync(path.join(coreRoot, "LICENSE"))).toBe(true);

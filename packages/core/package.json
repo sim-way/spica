@@ -2,6 +2,11 @@
   "name": "@simway/spica",
   "version": "0.0.19-alpha",
   "description": "Canonical TypeScript/Zod Open ADM schema, invariant validator, multi-lens specification and diagram projectors, and DDD Crew markdown parser for Spica",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sim-way/spica.git",
+    "directory": "packages/core"
+  },
   "engines": {
     "node": ">=20"
   },
