@@ -25,7 +25,29 @@ Prompt your agent:
 
 ---
 
-## 🛠️ CLI Usage (Zero Installation via npx)
+## 🛠️ CLI Usage (Standalone Binary or npx)
+
+### Option A: Standalone Binary (Zero Node.js)
+
+```bash
+# macOS / Linux
+curl -fsSL https://spica.simway.io/install.sh | bash
+
+# Homebrew (macOS / Linux)
+brew install sim-way/tap/spica
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://spica.simway.io/install.ps1 | iex
+```
+
+For Windows Scoop, install the versioned manifest attached to a release:
+`scoop install https://github.com/sim-way/spica/releases/download/<release-tag>/spica.json`.
+
+Once installed, run `spica <command>` directly without Node.js.
+
+### Option B: Zero Installation via npx (Node.js 20+)
 
 Run Spica CLI directly against any `<domain>.adm.json` model:
 

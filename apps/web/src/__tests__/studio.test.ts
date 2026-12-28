@@ -8,6 +8,12 @@ import {
   type AstRoot
 } from "@simway/spica";
 import { buildDriftModel, CANONICAL_LIBRARY_MODEL } from "@simway/spica-studio";
+import {
+  BROWSER_QUICKSTART_TEXT,
+  INSTALL_TAB_LABEL,
+  NPX_QUICKSTART_COMMANDS,
+  STANDALONE_INSTALL_OPTIONS
+} from "../installOptions";
 
 describe("Spica Studio — canonical model", () => {
   it("validates the Canonical Public Library ADM with zero errors", () => {
@@ -97,5 +103,19 @@ describe("AWS Kiro Spec projection", () => {
     expect(kiro.files.tasks).toContain("## Phase 1: Core Domain Entities & Schemas");
     expect(kiro.aggregateSpecs["Patron"]).toBeDefined();
     expect(kiro.aggregateSpecs["Loan"]).toBeDefined();
+  });
+});
+
+describe("Zero-Node.js & Browser quickstart tab", () => {
+  it("exposes the standalone binary install tab and browser quickstart text", () => {
+    expect(INSTALL_TAB_LABEL).toContain("No Node.js? Install standalone binary");
+    expect(BROWSER_QUICKSTART_TEXT).toContain("spica.simway.io");
+    expect(NPX_QUICKSTART_COMMANDS).toContain("npx -y @simway/spica");
+
+    const commands = STANDALONE_INSTALL_OPTIONS.map((o) => o.command).join("\n");
+    expect(commands).toContain("https://spica.simway.io/install.sh");
+    expect(commands).toContain("brew install sim-way/tap/spica");
+    expect(commands).toContain("https://spica.simway.io/install.ps1");
+    expect(commands).toContain("spica.json");
   });
 });

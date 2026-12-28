@@ -6,9 +6,38 @@ $Repo = "sim-way/spica"
 $Version = if ($env:SPICA_VERSION) { $env:SPICA_VERSION } else { "latest" }
 $InstallDir = if ($env:SPICA_INSTALL_DIR) { $env:SPICA_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Spica\bin" }
 
+function Resolve-LatestTag {
+  param([string]$Repository)
+
+  try {
+    $latest = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers @{ Accept = "application/vnd.github+json" }
+    if ($latest.tag_name) { return [string]$latest.tag_name }
+  } catch {
+    # No stable release yet or rate-limited; fall back to listing releases (including pre-releases).
+  }
+
+  try {
+    $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases?per_page=10" -Headers @{ Accept = "application/vnd.github+json" }
+    $first = $releases | Where-Object { -not $_.draft -and $_.tag_name } | Select-Object -First 1
+    if ($first.tag_name) { return [string]$first.tag_name }
+  } catch {
+    # Fall back to scraping releases HTML.
+  }
+
+  $page = Invoke-WebRequest -Uri "https://github.com/$Repository/releases" -UseBasicParsing
+  if ($page.Content -match "/$([regex]::Escape($Repository))/releases/tag/([^""?#]+)") {
+    return $Matches[1]
+  }
+
+  throw "Could not resolve latest release tag for $Repository. Set `$env:SPICA_VERSION and retry."
+}
+
 $ArchiveName = "spica-windows-x64.zip"
-if ($Version -eq "latest") {
-  $BaseUrl = "https://github.com/$Repo/releases/latest/download"
+if ($env:SPICA_DOWNLOAD_BASE_URL) {
+  $BaseUrl = $env:SPICA_DOWNLOAD_BASE_URL.TrimEnd("/")
+} elseif ($Version -eq "latest") {
+  $Tag = Resolve-LatestTag -Repository $Repo
+  $BaseUrl = "https://github.com/$Repo/releases/download/$Tag"
 } else {
   $Tag = if ($Version.StartsWith("v")) { $Version } else { "v$Version" }
   $BaseUrl = "https://github.com/$Repo/releases/download/$Tag"
@@ -21,21 +50,20 @@ try {
   $ArchivePath = Join-Path $TmpDir $ArchiveName
   $ChecksumsPath = Join-Path $TmpDir "checksums.txt"
 
-  Write-Host "Downloading Spica (windows-x64)..."
-  Invoke-WebRequest -Uri "$BaseUrl/$ArchiveName" -OutFile $ArchivePath
+  Write-Host "Downloading Spica (windows-x64) from $BaseUrl..."
+  Invoke-WebRequest -Uri "$BaseUrl/$ArchiveName" -OutFile $ArchivePath -UseBasicParsing
 
-  try {
-    Invoke-WebRequest -Uri "$BaseUrl/checksums.txt" -OutFile $ChecksumsPath
-    $ExpectedLine = Get-Content $ChecksumsPath | Where-Object { $_ -match "\s+$ArchiveName$" } | Select-Object -First 1
-    if ($ExpectedLine) {
-      $Expected = ($ExpectedLine -split "\s+")[0].ToLowerInvariant()
-      $Actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-      if ($Actual -ne $Expected) {
-        throw "Checksum mismatch for $ArchiveName (expected $Expected, got $Actual)"
-      }
+  if ($env:SPICA_SKIP_CHECKSUM -ne "1") {
+    Invoke-WebRequest -Uri "$BaseUrl/checksums.txt" -OutFile $ChecksumsPath -UseBasicParsing
+    $ExpectedLine = Get-Content $ChecksumsPath | Where-Object { $_ -match "\s+\*?$([regex]::Escape($ArchiveName))$" } | Select-Object -First 1
+    if (-not $ExpectedLine) {
+      throw "No checksum entry found for $ArchiveName in checksums.txt"
     }
-  } catch {
-    if ($_.Exception.Message -like "Checksum mismatch*") { throw }
+    $Expected = ($ExpectedLine -split "\s+")[0].ToLowerInvariant()
+    $Actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($Actual -ne $Expected) {
+      throw "Checksum mismatch for $ArchiveName (expected $Expected, got $Actual)"
+    }
   }
 
   Expand-Archive -Path $ArchivePath -DestinationPath $TmpDir -Force
