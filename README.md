@@ -25,6 +25,41 @@ ensuring your AI builds clean, production-grade systems instead of slop.
 
 ## Try it in 30 Seconds
 
+### Option 1: Standalone Binary (No Node.js required)
+
+For Python, Go, Rust, Java, C++, and minimal container environments without Node.js:
+
+```bash
+# macOS / Linux (installs to ~/.local/bin/spica or /usr/local/bin/spica as root)
+curl -fsSL https://spica.simway.io/install.sh | bash
+
+# macOS / Linux (Homebrew)
+brew install sim-way/tap/spica
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://spica.simway.io/install.ps1 | iex
+
+# Windows (Scoop)
+scoop install https://github.com/sim-way/spica/releases/download/v0.0.19-alpha/spica.json
+```
+
+Replace `v0.0.19-alpha` with the desired release tag when installing another version.
+
+```bash
+# 1. Verify installation (zero Node.js required)
+spica --version
+
+# 2. Create a domain-model shell
+spica new ECommerce
+
+# 3. Check the domain model
+spica validate .spica/ECommerce.adm.json
+```
+
+### Option 2: Node.js (`npx`, requires Node.js 20+)
+
 `new` creates a sample domain-model shell. Add more domain rules as needed, then validate.
 
 ```bash
@@ -35,7 +70,9 @@ npx -y @simway/spica new ECommerce
 npx -y @simway/spica validate .spica/ECommerce.adm.json
 ```
 
-Prefer a visual interface? Try the interactive canvas at [spica.simway.io](https://spica.simway.io).
+### Option 3: Zero-Install Browser Studio
+
+No Node.js or terminal? Use the interactive visual studio at [spica.simway.io](https://spica.simway.io) to design, validate, and export models directly in your browser.
 
 ## 🤖 Works with Any AI Coding Agent
 
