@@ -200,16 +200,23 @@ non-interactive permission options appropriate to each CLI.
 The smoke runner checks the canonical C4 prompt against all four coding-agent
 CLIs sequentially. Each item runs the normal `spica-eval skill --input` flow:
 it passes exactly `Draw a C4 system context diagram` (or the provided
-`--input`) to the agent, without adding prompt text, and gives that item a
-unique `.spica-eval/skill-runs/<agent>-<run-id>/` output directory through
-`SPICA_OUTPUT_DIR`. Smoke scorecards and logs remain under `.smoke/`; generated
-ADMs and projections are kept with the corresponding skill run. The configured
-CLI options and `SPICA_EVAL_AGENT_TIMEOUT_MS` still control headless execution.
+`--input`) to the agent, without adding prompt text. Smoke runs write the
+canonical ADM to `.spica/`; normal skill checks continue to use isolated
+`.spica-eval/skill-runs/<agent>-<run-id>/` directories. The configured CLI
+options and `SPICA_EVAL_AGENT_TIMEOUT_MS` still control headless execution.
 Run it from a clean, disposable checkout because the agent CLIs receive the
 project directory and may access files permitted to your user.
 The runner stores scorecards at `.smoke/<run_id>.json`, refreshes
 `.smoke/LATEST_SMOKE.md`, and keeps detailed logs and Promptfoo output in
-the ignored `.smoke/runs/` directory. Agent token counts are reported
+the ignored `.smoke/runs/` directory. It also publishes the canonical three-lens
+evidence set:
+
+- `evidence/smoke/<run_id>.json`
+- `evidence/smoke/visual_diff.md`
+- `evidence/smoke/stream_replay.jsonl`
+- `evals/results/LATEST_SMOKE.md`
+
+Agent token counts are reported
 when the CLI emits structured usage; otherwise the scorecard shows `n/a`.
 
 In WSL, first check Node.js and verify that the Mac mini Ollama endpoint is
@@ -274,6 +281,10 @@ a comma-separated list such as `spica-eval smoke --agents codex,claude`.
 preserves per-agent exit status, assertion status, measured ADM validation
 time (with a 50 ms budget), latency, and available token counts in the JSON
 scorecard. Failed agents do not stop the remaining selected agents.
+The verdict contract reports deterministic failure codes:
+`E_INPUT_TAMPERED` for a changed subprocess prompt,
+`E_NO_SKILL_TRIGGER` for conversational output with no generated ADM, and
+`E_AST_INVALID` for malformed or invariant-invalid ADM content.
 Smoke scoring looks for ADM files and `system-context.mmd` files created or
 modified in that item's output directory. New or modified ADMs outside the
 item's output directory are reported as misplaced; existing unchanged files

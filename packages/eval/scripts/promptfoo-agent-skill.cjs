@@ -4,6 +4,10 @@ const { createHash } = require('node:crypto');
 const { sync: spawnSync } = require('cross-spawn');
 
 const pureInput = process.env.SPICA_EVAL_PURE_INPUT === '1';
+const FAILURE_CODES = {
+  INPUT_TAMPERED: 'E_INPUT_TAMPERED',
+  NO_SKILL_TRIGGER: 'E_NO_SKILL_TRIGGER',
+};
 const input = pureInput ? process.env.SPICA_EVAL_INPUT : process.argv[2];
 const agent = process.env.SPICA_EVAL_SKILL_AGENT;
 const smokeRun = Boolean(process.env.SPICA_EVAL_SMOKE_INVOCATION);
@@ -282,6 +286,9 @@ function eventTokenUsage(events) {
 const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
 const command = process.env[`${prefix}_BIN`] || DEFAULTS[agent].command;
 const args = resolveArgs();
+const promptArgs = pureInput ? args.filter((arg) => arg.includes(prompt)) : [];
+const inputTamper = pureInput &&
+  (promptArgs.length !== 1 || promptArgs[0] !== prompt);
 const skillOutputPath = path.resolve(
   projectRoot,
   process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
@@ -341,9 +348,16 @@ const error = [
 console.log(JSON.stringify({
   exitCode: run.status,
   error,
+  failureCode: inputTamper
+    ? FAILURE_CODES.INPUT_TAMPERED
+    : outputFiles.length === 0
+      ? FAILURE_CODES.NO_SKILL_TRIGGER
+      : null,
   agent,
   projectRoot,
   pureInput,
+  inputTamper,
+  capturedPromptArgs: pureInput ? args.filter((arg) => arg === prompt) : [],
   skillOutput: process.env.SPICA_EVAL_SKILL_OUTPUT || null,
   tools: [...new Set(events.flatMap(eventTools))],
   skills: [...new Set(events.flatMap(eventSkills))],

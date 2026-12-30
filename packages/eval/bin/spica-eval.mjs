@@ -124,8 +124,13 @@ if (isSkillCommand) {
 const runId = createEvalRunId();
 const outputDirectory = path.join(projectRoot, ".spica-eval");
 fs.mkdirSync(outputDirectory, { recursive: true });
+const canonicalSmokeOutput = isSkillCommand &&
+  pureSkillInput &&
+  process.env.SPICA_EVAL_SMOKE_INVOCATION;
 const skillOutputPath = isSkillCommand
-  ? createSkillOutputPath(projectRoot, skillAgent, runId)
+  ? canonicalSmokeOutput
+    ? path.join(projectRoot, ".spica")
+    : createSkillOutputPath(projectRoot, skillAgent, runId)
   : undefined;
 const skillOutputRelative = skillOutputPath
   ? path.relative(projectRoot, skillOutputPath).split(path.sep).join("/")
