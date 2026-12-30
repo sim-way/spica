@@ -212,6 +212,19 @@ The runner stores scorecards at `.smoke/<run_id>.json`, refreshes
 the ignored `.smoke/runs/` directory. Agent token counts are reported
 when the CLI emits structured usage; otherwise the scorecard shows `n/a`.
 
+Canonical smoke evidence is also published at:
+
+- `evidence/smoke/<run_id>.json`
+- `evidence/smoke/visual_diff.md`
+- `evidence/smoke/stream_replay.jsonl`
+- `evals/results/LATEST_SMOKE.md`
+
+Smoke verdicts use deterministic failure codes:
+
+- `E_INPUT_TAMPERED` for a changed physical subprocess prompt
+- `E_NO_SKILL_TRIGGER` for conversational output with no run-local ADM
+- `E_AST_INVALID` for malformed or invariant-invalid generated ADM content
+
 In WSL, first check Node.js and verify that the Mac mini Ollama endpoint is
 reachable:
 

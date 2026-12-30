@@ -297,6 +297,101 @@ describe("spica-eval skill startup", () => {
 });
 
 describe("spica-eval smoke runner", () => {
+  it("writes deterministic failure codes and canonical evidence for a no-skill response", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-no-skill-"));
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "claude"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", "process.stdout.write('conversational response')", "{{prompt}}"]),
+          },
+        },
+      );
+      expect(result.status).toBe(1);
+      const scorecardFile = fs.readdirSync(path.join(projectRoot, ".smoke")).find((entry) => entry.endsWith(".json"));
+      const scorecard = JSON.parse(fs.readFileSync(path.join(projectRoot, ".smoke", scorecardFile!), "utf8"));
+      expect(scorecard.agents.claude.failureCode).toBe("E_NO_SKILL_TRIGGER");
+      expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", `${scorecard.runId}.json`))).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", "visual_diff.md"))).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", "stream_replay.jsonl"))).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, "evals", "results", "LATEST_SMOKE.md"))).toBe(true);
+      const status = execFileSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "status"],
+        { cwd: projectRoot, encoding: "utf8", env: { ...process.env, SPICA_EVAL_PROJECT_ROOT: projectRoot } },
+      );
+      expect(status).toContain("E_NO_SKILL_TRIGGER");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    }
+  });
+
+  it("classifies tampered subprocess prompts with E_INPUT_TAMPERED", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-tampered-"));
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "claude"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", "process.stdout.write('done')", "{{prompt}} appended"]),
+          },
+        },
+      );
+      expect(result.status).toBe(1);
+      const scorecardFile = fs.readdirSync(path.join(projectRoot, ".smoke")).find((entry) => entry.endsWith(".json"));
+      const scorecard = JSON.parse(fs.readFileSync(path.join(projectRoot, ".smoke", scorecardFile!), "utf8"));
+      expect(scorecard.agents.claude.failureCode).toBe("E_INPUT_TAMPERED");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    }
+  });
+
+  it("classifies malformed generated ADM content with E_AST_INVALID", () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-invalid-adm-"));
+    try {
+      const fakeAgent = [
+        "const fs=require('node:fs');",
+        "const path=require('node:path');",
+        "const output=process.env.SPICA_EVAL_SKILL_OUTPUT;",
+        "fs.mkdirSync(output,{recursive:true});",
+        "fs.writeFileSync(path.join(output,'Invalid.adm.json'),'{}');",
+      ].join("");
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "bin", "spica-eval.mjs"), "smoke", "--agents", "claude"],
+        {
+          cwd: projectRoot,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            SPICA_EVAL_PROJECT_ROOT: projectRoot,
+            SPICA_EVAL_CLAUDE_BIN: process.execPath,
+            SPICA_EVAL_CLAUDE_ARGS: JSON.stringify(["-e", fakeAgent, "{{prompt}}"]),
+          },
+        },
+      );
+      expect(result.status).toBe(1);
+      const scorecardFile = fs.readdirSync(path.join(projectRoot, ".smoke")).find((entry) => entry.endsWith(".json"));
+      const scorecard = JSON.parse(fs.readFileSync(path.join(projectRoot, ".smoke", scorecardFile!), "utf8"));
+      expect(scorecard.agents.claude.failureCode).toBe("E_AST_INVALID");
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    }
+  });
+
   it("scores a valid generated ADM and records agent token metrics", () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spica-eval-smoke-pass-"));
     const admPath = path.join(packageRoot, "..", "core", "test", "fixtures", "canonical-library.adm.json");

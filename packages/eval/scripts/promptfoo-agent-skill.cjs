@@ -282,6 +282,8 @@ function eventTokenUsage(events) {
 const prefix = `SPICA_EVAL_${agent.toUpperCase()}`;
 const command = process.env[`${prefix}_BIN`] || DEFAULTS[agent].command;
 const args = resolveArgs();
+const promptArgs = pureInput ? args.filter((arg) => arg === prompt) : [];
+const inputTamper = pureInput && (promptArgs.length !== 1 || args.filter((arg) => arg.includes(prompt)).length !== 1);
 const skillOutputPath = path.resolve(
   projectRoot,
   process.env.SPICA_EVAL_SKILL_OUTPUT || '.spica',
@@ -341,9 +343,15 @@ const error = [
 console.log(JSON.stringify({
   exitCode: run.status,
   error,
+  failureCode: inputTamper
+    ? 'E_INPUT_TAMPERED'
+    : outputFiles.length === 0
+      ? 'E_NO_SKILL_TRIGGER'
+      : null,
   agent,
   projectRoot,
   pureInput,
+  capturedPromptArgs: pureInput ? args.filter((arg) => arg === prompt) : [],
   skillOutput: process.env.SPICA_EVAL_SKILL_OUTPUT || null,
   tools: [...new Set(events.flatMap(eventTools))],
   skills: [...new Set(events.flatMap(eventSkills))],

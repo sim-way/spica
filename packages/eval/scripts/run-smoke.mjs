@@ -5,11 +5,12 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { validateAdm } from "@simway/spica";
 import { createEvalRunId } from "./eval-history.mjs";
+import { AX_TROJAN_C4_CONTEXT, classifySmokeVerdict } from "./verdict-contract.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cliPath = path.join(packageRoot, "bin", "spica-eval.mjs");
 const agents = ["copilot", "codex", "claude", "cursor"];
-const defaultInput = "Draw a C4 system context diagram";
+const defaultInput = AX_TROJAN_C4_CONTEXT.rawPrompt;
 const validationBudgetMs = 50;
 
 function parseOptions(args, command) {
@@ -51,11 +52,17 @@ function parseOptions(args, command) {
 function getPaths(projectRoot, runId) {
   const smokeDirectory = path.join(projectRoot, ".smoke");
   const runDirectory = path.join(smokeDirectory, "runs", runId);
+  const evidenceDirectory = path.join(projectRoot, "evidence", "smoke");
+  const resultsDirectory = path.join(projectRoot, "evals", "results");
   return {
     runDirectory,
     reportPath: path.join(smokeDirectory, `${runId}.json`),
     statePath: path.join(runDirectory, "status.json"),
     summaryPath: path.join(smokeDirectory, "LATEST_SMOKE.md"),
+    evidenceReportPath: path.join(evidenceDirectory, `${runId}.json`),
+    visualDiffPath: path.join(evidenceDirectory, "visual_diff.md"),
+    streamReplayPath: path.join(evidenceDirectory, "stream_replay.jsonl"),
+    latestSummaryPath: path.join(resultsDirectory, "LATEST_SMOKE.md"),
   };
 }
 
@@ -82,12 +89,14 @@ function createReport(runId, projectRoot, selectedAgents, input) {
         selectedAgents.includes(agent)
           ? {
               status: "pending",
+              failureCode: null,
               latencyMs: null,
               tokenUsage: null,
               validation: { status: "pending" },
             }
           : {
               status: "skipped",
+              failureCode: null,
               latencyMs: null,
               tokenUsage: null,
               validation: { status: "not-run" },
@@ -98,6 +107,10 @@ function createReport(runId, projectRoot, selectedAgents, input) {
       report: relativeArtifactPath(projectRoot, paths.reportPath),
       summary: relativeArtifactPath(projectRoot, paths.summaryPath),
       logs: relativeArtifactPath(projectRoot, paths.runDirectory),
+      evidenceReport: relativeArtifactPath(projectRoot, paths.evidenceReportPath),
+      visualDiff: relativeArtifactPath(projectRoot, paths.visualDiffPath),
+      streamReplay: relativeArtifactPath(projectRoot, paths.streamReplayPath),
+      latestSummary: relativeArtifactPath(projectRoot, paths.latestSummaryPath),
     },
   };
 }
@@ -114,8 +127,8 @@ function renderSummary(report) {
     `- **Input:** ${markdownInput}`,
     `- **Scorecard:** [${report.artifacts.report}](../../${report.artifacts.report.replaceAll("\\", "/")})`,
     "",
-    "| Agent | Result | AST validation | Latency | Tokens (in / out / total) |",
-    "| --- | --- | --- | ---: | ---: |",
+    "| Agent | Result | Failure code | AST validation | Latency | Tokens (in / out / total) |",
+    "| --- | --- | --- | --- | ---: | ---: |",
   ];
 
   for (const agent of agents) {
@@ -128,7 +141,7 @@ function renderSummary(report) {
     const tokens = result.tokenUsage
       ? `${result.tokenUsage.inputTokens ?? "n/a"} / ${result.tokenUsage.outputTokens ?? "n/a"} / ${result.tokenUsage.totalTokens ?? "n/a"}`
       : "n/a";
-    lines.push(`| ${agent} | ${result.status} | ${validationText} | ${latency} | ${tokens} |`);
+    lines.push(`| ${agent} | ${result.status} | ${result.failureCode ?? "—"} | ${validationText} | ${latency} | ${tokens} |`);
   }
 
   lines.push("", "## Agent commands", "");
@@ -163,10 +176,43 @@ function writeReport(report, projectRoot) {
   const paths = getPaths(projectRoot, report.runId);
   fs.mkdirSync(paths.runDirectory, { recursive: true });
   fs.mkdirSync(path.dirname(paths.summaryPath), { recursive: true });
+  fs.mkdirSync(path.dirname(paths.evidenceReportPath), { recursive: true });
+  fs.mkdirSync(path.dirname(paths.latestSummaryPath), { recursive: true });
   const serialized = `${JSON.stringify(report, null, 2)}\n`;
   fs.writeFileSync(paths.reportPath, serialized, "utf8");
   fs.writeFileSync(paths.statePath, serialized, "utf8");
   fs.writeFileSync(paths.summaryPath, renderSummary(report), "utf8");
+  fs.writeFileSync(paths.evidenceReportPath, serialized, "utf8");
+  fs.writeFileSync(paths.latestSummaryPath, renderSummary(report), "utf8");
+
+  const visualLines = [
+    "# Visual smoke verification",
+    "",
+    `Run: \`${report.runId}\``,
+    "",
+    "| Agent | Result | Failure code |",
+    "| --- | --- | --- |",
+  ];
+  for (const agent of agents) {
+    const result = report.agents[agent];
+    visualLines.push(`| ${agent} | ${result.status} | ${result.failureCode ?? "—"} |`);
+  }
+  fs.writeFileSync(paths.visualDiffPath, `${visualLines.join("\n")}\n`, "utf8");
+
+  const replayLines = agents
+    .filter((agent) => report.agents[agent].status !== "skipped")
+    .map((agent) => JSON.stringify({
+      scenarioId: AX_TROJAN_C4_CONTEXT.scenarioId,
+      runId: report.runId,
+      agent,
+      prompt: report.input,
+      ...report.agents[agent],
+    }));
+  fs.writeFileSync(
+    paths.streamReplayPath,
+    replayLines.length > 0 ? `${replayLines.join("\n")}\n` : "",
+    "utf8",
+  );
 }
 
 function parseJsonOutput(value) {
@@ -243,9 +289,12 @@ function tokenMetrics(promptfooResults) {
   };
 }
 
-function summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, environment) {
+function summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, environment, rawPrompt) {
   const results = reportResults(promptfooReport);
   const validation = readValidation(results);
+  const providerOutputs = results
+    .map((result) => providerOutput(result))
+    .filter((output) => output !== undefined);
   const success = results.length > 0 && results.every((result) => result.success === true);
   const latencyValues = results
     .map((result) => result.latencyMs)
@@ -254,10 +303,17 @@ function summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, 
     ? latencyValues.reduce((sum, value) => sum + value, 0)
     : Number(wallTimeMs.toFixed(2));
   const exitedSuccessfully = commandResult.status === 0 && !commandResult.error;
-  const passed = exitedSuccessfully && success && validation.status === "pass";
+  const verdict = invocation
+    ? classifySmokeVerdict({ rawPrompt, invocation, providerOutputs, validation })
+    : { failureCode: null, error: null };
+  const passed = exitedSuccessfully &&
+    success &&
+    validation.status === "pass" &&
+    verdict.failureCode === null;
   return {
     status: passed ? "passed" : "failed",
     passed,
+    failureCode: verdict.failureCode,
     exitCode: commandResult.status ?? null,
     invocation,
     environment,
@@ -265,13 +321,13 @@ function summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, 
     tokenUsage: tokenMetrics(results),
     validation,
     assertions: { passed: success, resultCount: results.length },
-    ...(passed ? {} : { error: commandResult.error
+    ...(passed ? {} : { error: verdict.error ?? (commandResult.error
       ? `Unable to run the evaluation command (${commandResult.error.code ?? "spawn error"}).`
       : commandResult.status !== 0
         ? `Evaluation command exited with status ${commandResult.status ?? "unknown"}; inspect the run log.`
         : !success
           ? "Promptfoo assertions did not all pass; inspect the run report."
-          : `ADM validation status: ${validation.status}.` }),
+          : `ADM validation status: ${validation.status}.`) }),
   };
 }
 
@@ -404,7 +460,7 @@ function runAgent(projectRoot, runId, agent, input) {
   }
 
   return {
-    ...summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, environment),
+    ...summarizeAgent(promptfooReport, commandResult, wallTimeMs, invocation, environment, input),
     reproduce,
   };
 }
@@ -541,7 +597,7 @@ function showStatus(projectRoot, runId) {
   if (running) console.log(`PID: ${report.pid}`);
   for (const agent of agents) {
     const result = report.agents[agent];
-    console.log(`  ${agent}: ${result.status} (validation: ${result.validation.status})`);
+    console.log(`  ${agent}: ${result.status}${result.failureCode ? ` (${result.failureCode})` : ""} (validation: ${result.validation.status})`);
   }
   return 0;
 }
