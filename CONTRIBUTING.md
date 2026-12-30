@@ -154,11 +154,17 @@ publish.
 
 ## 📬 Submitting a Pull Request
 
-1. Fork the repo and create a feature branch (`git checkout -b feat/your-feature-name`).
-2. Ensure all tests and typechecks pass (`pnpm test && pnpm typecheck`).
-3. Write clean, conventional commit messages (`feat: ...`, `fix: ...`, `docs: ...`).
-4. Keep each PR scoped to its own change. If you find an unrelated pre-existing problem, open a separate issue for it instead of fixing it in your PR (unless it is caused by or tightly coupled to your change).
-5. Push your branch and open a Pull Request against `main`.
+1. Before authoring a PR for a bug or feature, identify an open tracked issue. If
+   one does not exist, open it first to document the problem and scope.
+2. Fork the repo and create a feature branch (`git checkout -b feat/your-feature-name`).
+3. Ensure all tests and typechecks pass (`pnpm test && pnpm typecheck`).
+4. Write clean, conventional commit messages (`feat: ...`, `fix: ...`, `docs: ...`).
+5. Keep each PR scoped to its own change. If you find an unrelated pre-existing problem, open a separate issue for it instead of fixing it in your PR (unless it is caused by or tightly coupled to your change).
+6. Push your branch and open a Pull Request against `main`. Every PR must link
+   its tracked issue with `Closes #<ID>` or `Fixes #<ID>` before merging so the
+   issue is closed when the work lands. Use `None (autonomous maintenance)` only
+   for autonomous maintenance that is not tied to an issue. Complete the
+   repository's PR template and pre-flight verification checklist.
 
 ---
 
