@@ -528,7 +528,12 @@ describe("spica-eval smoke runner", () => {
       expect(status).toContain(`${runId}: completed (FAIL)`);
       expect(fs.existsSync(path.join(projectRoot, ".smoke", "LATEST_SMOKE.md"))).toBe(true);
     } finally {
-      fs.rmSync(projectRoot, { recursive: true, force: true });
+      fs.rmSync(projectRoot, {
+        recursive: true,
+        force: true,
+        maxRetries: 20,
+        retryDelay: 100,
+      });
     }
   });
 });
