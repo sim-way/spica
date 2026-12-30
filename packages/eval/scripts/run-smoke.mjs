@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
@@ -64,6 +65,31 @@ function getPaths(projectRoot, runId) {
     streamReplayPath: path.join(evidenceDirectory, "stream_replay.jsonl"),
     latestSummaryPath: path.join(resultsDirectory, "LATEST_SMOKE.md"),
   };
+}
+
+function createSmokeSandbox(projectRoot, runId) {
+  const sandboxRoot = fs.mkdtempSync(path.join(os.tmpdir(), `spica-eval-${runId}-`));
+  const excludedDirectories = new Set([
+    ".git",
+    "node_modules",
+    ".smoke",
+    ".spica",
+    ".spica-eval",
+    "evidence",
+    "evals",
+  ]);
+
+  fs.cpSync(projectRoot, sandboxRoot, {
+    recursive: true,
+    dereference: false,
+    filter(source) {
+      const relative = path.relative(projectRoot, source);
+      if (!relative) return true;
+      const topLevel = relative.split(path.sep)[0];
+      return !excludedDirectories.has(topLevel);
+    },
+  });
+  return sandboxRoot;
 }
 
 function relativeArtifactPath(projectRoot, absolutePath) {
@@ -416,7 +442,7 @@ function reproductionCommand(invocation, environment) {
   return lines.join("\n");
 }
 
-function runAgent(projectRoot, runId, agent, input) {
+function runAgent(projectRoot, sandboxRoot, runId, agent, input) {
   const paths = getPaths(projectRoot, runId);
   const rawReportPath = path.join(paths.runDirectory, `${agent}.promptfoo.json`);
   const logPath = path.join(paths.runDirectory, `${agent}.log`);
@@ -427,10 +453,10 @@ function runAgent(projectRoot, runId, agent, input) {
     process.execPath,
     [cliPath, "skill", "--agent", agent, "--input", input],
     {
-      cwd: projectRoot,
+      cwd: sandboxRoot,
       env: {
         ...process.env,
-        SPICA_EVAL_PROJECT_ROOT: projectRoot,
+        SPICA_EVAL_PROJECT_ROOT: sandboxRoot,
         SPICA_EVAL_OUTPUT: rawReportPath,
         SPICA_EVAL_SMOKE_INVOCATION: invocationPath,
       },
@@ -496,6 +522,7 @@ function finalizeReport(report, projectRoot) {
 
 function runSmoke(projectRoot, runId, selectedAgents, input) {
   const report = createRunState(projectRoot, runId, selectedAgents, input);
+  const sandboxRoot = createSmokeSandbox(projectRoot, runId);
   try {
     for (const agent of selectedAgents) {
       report.agents[agent] = {
@@ -504,7 +531,7 @@ function runSmoke(projectRoot, runId, selectedAgents, input) {
       };
       writeReport(report, projectRoot);
       console.log(`[${agent}] starting`);
-      report.agents[agent] = runAgent(projectRoot, runId, agent, input);
+      report.agents[agent] = runAgent(projectRoot, sandboxRoot, runId, agent, input);
       writeReport(report, projectRoot);
       console.log(`[${agent}] ${report.agents[agent].status}`);
     }
@@ -517,6 +544,8 @@ function runSmoke(projectRoot, runId, selectedAgents, input) {
     updateInvariantStatus(report);
     writeReport(report, projectRoot);
     throw error;
+  } finally {
+    fs.rmSync(sandboxRoot, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 }
 

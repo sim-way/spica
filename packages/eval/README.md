@@ -201,7 +201,8 @@ The smoke runner checks the canonical C4 prompt against all four coding-agent
 CLIs sequentially. Each item runs the normal `spica-eval skill --input` flow:
 it passes exactly `Draw a C4 system context diagram` (or the provided
 `--input`) to the agent, without adding prompt text. Smoke runs write the
-canonical ADM to `.spica/`; normal skill checks continue to use isolated
+canonical ADM to `.spica/` inside a disposable sandbox copy of the project.
+The real project's `.spica/` directory is never modified. Normal skill checks continue to use isolated
 `.spica-eval/skill-runs/<agent>-<run-id>/` directories. The configured CLI
 options and `SPICA_EVAL_AGENT_TIMEOUT_MS` still control headless execution.
 Run it from a clean, disposable checkout because the agent CLIs receive the

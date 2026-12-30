@@ -355,18 +355,17 @@ describe("spica-eval smoke runner", () => {
         totalTokens: 408,
       });
       const invocation = scorecard.agents.claude.invocation;
-      const skillOutput = path.join(projectRoot, invocation.environment.SPICA_EVAL_SKILL_OUTPUT);
       expect(invocation.command).toBe(process.execPath);
-      expect(invocation.cwd).toBe(projectRoot);
+      expect(invocation.cwd).not.toBe(projectRoot);
+      expect(invocation.cwd).toContain("spica-eval-");
       expect(invocation.args.slice(0, 2)).toEqual(["-e", fakeAgent]);
       expect(invocation.args[2]).toBe("Draw a C4 'system' context diagram with {{workspace}} and $&");
-      expect(invocation.args[3]).toBe(projectRoot);
+      expect(invocation.args[3]).toBe(invocation.cwd);
       expect(invocation.environment.SPICA_EVAL_SKILL_OUTPUT).toMatch(
         /^\.spica(?:[\\/]|$)/,
       );
-      expect(fs.existsSync(path.join(skillOutput, "Library.adm.json"))).toBe(true);
-      expect(fs.existsSync(path.join(skillOutput, "docs", "diagrams", "system-context.mmd"))).toBe(true);
-      expect(fs.existsSync(path.join(projectRoot, ".spica"))).toBe(true);
+      expect(scorecard.agents.claude.validation.status).toBe("pass");
+      expect(fs.existsSync(path.join(projectRoot, ".spica"))).toBe(false);
       expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", `${scorecard.runId}.json`))).toBe(true);
       expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", "visual_diff.md"))).toBe(true);
       expect(fs.existsSync(path.join(projectRoot, "evidence", "smoke", "stream_replay.jsonl"))).toBe(true);
