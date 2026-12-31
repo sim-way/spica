@@ -38,8 +38,8 @@ export const STANDALONE_INSTALL_OPTIONS: InstallOption[] = [
     id: "windows-scoop",
     platform: "Windows (Scoop)",
     badge: "Scoop Manifest",
-    command: "scoop install https://github.com/sim-way/spica/releases/download/v0.0.19-alpha/spica.json",
-    note: "Uses the versioned Windows Scoop manifest attached to each GitHub Release. Replace v0.0.19-alpha with the desired release tag."
+    command: "scoop install https://github.com/sim-way/spica/releases/download/v0.1.0-alpha/spica.json",
+    note: "Uses the versioned Windows Scoop manifest attached to each GitHub Release. Replace v0.1.0-alpha with the desired release tag."
   }
 ];
 

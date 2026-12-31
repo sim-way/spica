@@ -39,20 +39,20 @@ describe("Scoop manifest generator", () => {
   it("parses checksums.txt and renders a valid Windows Scoop manifest", () => {
     const checksumsText = `${"e".repeat(64)}  spica-windows-x64.zip\n`;
     const checksums = parseChecksums(checksumsText);
-    const rendered = renderScoopManifest({ version: "v0.0.19-alpha", checksums });
+    const rendered = renderScoopManifest({ version: "v0.1.0-alpha", checksums });
     const manifest = JSON.parse(rendered);
 
-    expect(manifest.version).toBe("0.0.19-alpha");
+    expect(manifest.version).toBe("0.1.0-alpha");
     expect(manifest.bin).toBe("spica.exe");
     expect(manifest.architecture["64bit"].url).toBe(
-      "https://github.com/sim-way/spica/releases/download/v0.0.19-alpha/spica-windows-x64.zip"
+      "https://github.com/sim-way/spica/releases/download/v0.1.0-alpha/spica-windows-x64.zip"
     );
     expect(manifest.architecture["64bit"].hash).toBe("e".repeat(64));
   });
 
   it("throws when spica-windows-x64.zip checksum is missing", () => {
     const checksums = parseChecksums(`${"a".repeat(64)}  spica-linux-x64.tar.gz`);
-    expect(() => renderScoopManifest({ version: "0.0.19-alpha", checksums })).toThrow(/Missing checksum/);
+    expect(() => renderScoopManifest({ version: "0.1.0-alpha", checksums })).toThrow(/Missing checksum/);
   });
 });
 
@@ -81,7 +81,7 @@ describe("Alpha release packaging", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(coreRoot, "package.json"), "utf-8"));
 
     expect(manifest.name).toBe("@simway/spica");
-    expect(manifest.version).toBe("0.0.19-alpha");
+    expect(manifest.version).toBe("0.1.0-alpha");
     expect(manifest.repository).toEqual({
       type: "git",
       url: "https://github.com/sim-way/spica.git",

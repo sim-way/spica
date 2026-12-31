@@ -46,10 +46,10 @@ brew install sim-way/tap/spica
 irm https://spica.simway.io/install.ps1 | iex
 
 # Windows (Scoop)
-scoop install https://github.com/sim-way/spica/releases/download/v0.0.19-alpha/spica.json
+scoop install https://github.com/sim-way/spica/releases/download/v0.1.0-alpha/spica.json
 ```
 
-Replace `v0.0.19-alpha` with the desired release tag when installing another version.
+Replace `v0.1.0-alpha` with the desired release tag when installing another version.
 
 ```bash
 # 1. Verify installation (zero Node.js required)
