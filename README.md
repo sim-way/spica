@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/spica-wordmark.svg" alt="Spica" width="600" />
+</p>
+
 # Spica (@simway/spica)
 
 **Open Domain Model and Projection Toolchain for SDD. Deterministic domain guardrails for AI coding agents. Build real systems, [not AI slop](https://www.slopmanifesto.com/).**
