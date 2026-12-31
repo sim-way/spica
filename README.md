@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/spica-wordmark.svg" alt="Spica" width="600" />
+  <img src="apps/web/public/spica-full-logo.svg" alt="Spica" width="700" />
 </p>
 
 # Spica (@simway/spica)
