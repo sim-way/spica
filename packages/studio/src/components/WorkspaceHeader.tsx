@@ -11,6 +11,7 @@ interface WorkspaceHeaderProps {
   warningCount: number;
   onOpenDiagnostics: () => void;
   customTabs?: Array<{ id: string; label: string }>;
+  logoUrl?: string;
 }
 
 export function WorkspaceHeader({
@@ -22,14 +23,19 @@ export function WorkspaceHeader({
   errorCount,
   warningCount,
   onOpenDiagnostics,
-  customTabs = []
+  customTabs = [],
+  logoUrl
 }: WorkspaceHeaderProps) {
   const clean = errorCount === 0;
 
   return (
     <header className="studio-header">
       <div className="studio-brand">
-        <span className="studio-logo">⚡</span>
+        {logoUrl ? (
+          <img className="studio-logo" src={logoUrl} alt="Spica" />
+        ) : (
+          <span className="studio-logo studio-logo-mark" aria-hidden="true">⚡</span>
+        )}
         <strong className="studio-name">SPICA STUDIO</strong>
         <span className="studio-version">v0.1.0</span>
         <span className="studio-sep">|</span>

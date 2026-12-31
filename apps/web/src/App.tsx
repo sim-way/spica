@@ -16,5 +16,11 @@ export function App() {
     []
   );
 
-  return <SpicaStudio shareUrl={window.location.href} customTabs={customTabs} />;
+  return (
+    <SpicaStudio
+      shareUrl={window.location.href}
+      customTabs={customTabs}
+      logoUrl="/spica-logo.svg"
+    />
+  );
 }

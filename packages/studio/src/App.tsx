@@ -30,6 +30,7 @@ export interface SpicaStudioProps {
   shareUrl?: string;
   shareUrlIngestion?: boolean;
   customTabs?: CustomStudioTab[];
+  logoUrl?: string;
 }
 
 function decodeBase64Url(value: string): string {
@@ -62,7 +63,8 @@ export function SpicaStudio({
   diagnostics,
   shareUrl,
   shareUrlIngestion = true,
-  customTabs = []
+  customTabs = [],
+  logoUrl
 }: SpicaStudioProps = {}) {
   const [activeTab, setActiveTab] = useState<string>(DEFAULT_TAB);
   const [model, setModel] = useState<AstRoot>(initialModel ?? CANONICAL_LIBRARY_MODEL);
@@ -145,6 +147,7 @@ export function SpicaStudio({
         warningCount={validation.warnings.length}
         onOpenDiagnostics={() => setDiagnosticsOpen((open) => !open)}
         customTabs={customTabs.map(({ id, label }) => ({ id, label }))}
+        logoUrl={logoUrl}
       />
 
       <main className="studio-main">
